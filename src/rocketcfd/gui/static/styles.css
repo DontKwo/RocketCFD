@@ -9,6 +9,13 @@
   --primary: #22c55e;
   --primary-text: #052e16;
   --input-bg: #0f172a;
+  --cp-low: #2673f5;
+  --cp-mid: #80e6c2;
+  --cp-high: #fa4014;
+  --badge-pass-bg: #14532d;
+  --badge-pass-text: #bbf7d0;
+  --badge-caution-bg: #78350f;
+  --badge-caution-text: #fde68a;
 }
 
 :root[data-theme="light"] {
@@ -22,6 +29,13 @@
   --primary: #16a34a;
   --primary-text: #ffffff;
   --input-bg: #f8fafc;
+  --cp-low: #1d4ed8;
+  --cp-mid: #10b981;
+  --cp-high: #dc2626;
+  --badge-pass-bg: #dcfce7;
+  --badge-pass-text: #166534;
+  --badge-caution-bg: #fef3c7;
+  --badge-caution-text: #92400e;
 }
 
 * {
@@ -310,4 +324,63 @@ th {
   max-height: 200px;
   overflow: auto;
   white-space: pre-wrap;
+}
+
+.cp-legend-bar {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--input-bg);
+  font-size: 0.85rem;
+}
+
+.cp-legend-source {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cp-legend-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-gradient-strip {
+  width: 160px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: linear-gradient(90deg, var(--cp-low), var(--cp-mid), var(--cp-high));
+}
+
+.section-heading {
+  margin: 0 0 8px 0;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.envelope-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.envelope-badge.is-pass {
+  background: var(--badge-pass-bg);
+  color: var(--badge-pass-text);
+}
+
+.envelope-badge.is-caution {
+  background: var(--badge-caution-bg);
+  color: var(--badge-caution-text);
 }

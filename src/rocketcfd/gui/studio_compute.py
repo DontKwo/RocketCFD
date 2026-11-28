@@ -115,6 +115,8 @@ def serialize_panel_mesh_3d(panel: PanelMesh, max_faces: int = 12000) -> dict[st
         "positions": np.round(verts.reshape(-1), 5).tolist(),
         "indices": sampled_faces.reshape(-1).astype(int).tolist(),
         "cpScalars": np.round(vertex_cp, 4).tolist(),
+        "cpRange": [0.0, 1.4],
+        "cpSource": "Modified-Newtonian Preview",
         "axialScalars": np.round(axial_norm, 4).tolist(),
         "bounds": [round(bound_coord, 5) for bound_coord in panel.bounds()],
         "vertexCount": n_verts,

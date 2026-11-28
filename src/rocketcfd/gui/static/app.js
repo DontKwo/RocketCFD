@@ -229,8 +229,9 @@ function update3DViewport() {
 
   if (mode === "cp" || mode === "axial") {
     const rawScalars = mode === "cp" ? meshData.cpScalars : meshData.axialScalars;
-    const minVal = mode === "cp" ? 0.0 : 0.0;
-    const maxVal = mode === "cp" ? 1.4 : 1.0;
+    const cpRange = Array.isArray(meshData.cpRange) && meshData.cpRange.length === 2 ? meshData.cpRange : [0.0, 1.4];
+    const minVal = mode === "cp" ? Number(cpRange[0]) : 0.0;
+    const maxVal = mode === "cp" ? Number(cpRange[1]) : 1.0;
     const colors = new Float32Array(positions.length);
     for (let idx = 0; idx < rawScalars.length; idx++) {
       const col = scalarColor((rawScalars[idx] - minVal) / Math.max(maxVal - minVal, 1e-6));
@@ -239,6 +240,23 @@ function update3DViewport() {
       colors[idx * 3 + 2] = col.b;
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  }
+
+  const legendBar = document.getElementById("viewport.cp_legend");
+  if (legendBar) {
+    if (mode === "cp" || mode === "axial") {
+      const cpRange = Array.isArray(meshData.cpRange) && meshData.cpRange.length === 2 ? meshData.cpRange : [0.0, 1.4];
+      const minNum = mode === "cp" ? Number(cpRange[0]) : 0.0;
+      const maxNum = mode === "cp" ? Number(cpRange[1]) : 1.0;
+      document.getElementById("viewport.cp_source").textContent = mode === "cp"
+        ? (meshData.cpSource || "Modified-Newtonian Preview")
+        : "Axial Station Normalized";
+      document.getElementById("viewport.cp_min").textContent = minNum.toFixed(2);
+      document.getElementById("viewport.cp_max").textContent = maxNum.toFixed(2);
+      legendBar.hidden = false;
+    } else {
+      legendBar.hidden = true;
+    }
   }
 
   const material = new THREE.MeshStandardMaterial({
@@ -379,6 +397,58 @@ function renderSweepResults(rows, csvText, residualsPlot) {
   host.appendChild(table);
 }
 
+function renderAnalyticalComparison(comp) {
+  const host = document.getElementById("results.analytical_host");
+  if (!host) return;
+  host.textContent = "";
+  const rows = comp && Array.isArray(comp.rows) ? comp.rows : [];
+  if (rows.length === 0) {
+    host.innerHTML = "<p class='muted'>CFD vs. Analytical (Barrowman / DATCOM) accuracy envelope appears after loading sample results, importing a case, or running a sweep.</p>";
+    return;
+  }
+  const heading = document.createElement("h3");
+  heading.className = "section-heading";
+  heading.textContent = "CFD vs. Analytical (Barrowman / DATCOM) Accuracy Envelope";
+  host.appendChild(heading);
+
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>Case</th><th>Mach</th><th>Alpha (deg)</th><th>CFD Cd</th><th>Analytical Cd</th><th>Delta %</th><th>CFD Cl</th><th>Analytical Cl</th><th>CFD Xcp (m)</th><th>Analytical Xcp (m)</th><th>Envelope Band</th><th>Status</th></tr></thead><tbody></tbody>";
+  const tbody = table.querySelector("tbody");
+  rows.forEach(function (item) {
+    const tr = document.createElement("tr");
+    const cfdXcp = item.cfdXcpMeters !== null && item.cfdXcpMeters !== undefined ? String(item.cfdXcpMeters) : "--";
+    const deltaSign = Number(item.cdDeltaPct) >= 0 ? "+" : "";
+    const cells = [
+      item.caseName,
+      item.mach,
+      item.alphaDeg,
+      item.cfdCd,
+      item.analyticalCd,
+      deltaSign + String(item.cdDeltaPct) + "%",
+      item.cfdCl,
+      item.analyticalCl,
+      cfdXcp,
+      item.analyticalXcpMeters,
+      item.envelopeBand
+    ];
+    cells.forEach(function (val) {
+      const td = document.createElement("td");
+      td.textContent = String(val);
+      tr.appendChild(td);
+    });
+    const statusTd = document.createElement("td");
+    const badge = document.createElement("span");
+    const isPass = item.badge === "PASS";
+    badge.className = "envelope-badge " + (isPass ? "is-pass" : "is-caution");
+    badge.textContent = String(item.badge || "CAUTION");
+    badge.title = String(item.caution || "");
+    statusTd.appendChild(badge);
+    tr.appendChild(statusTd);
+    tbody.appendChild(tr);
+  });
+  host.appendChild(table);
+}
+
 function renderLiveValidationRows(rows) {
   const host = document.getElementById("validation.live_host");
   host.textContent = "";
@@ -491,6 +561,7 @@ async function pollActiveJob() {
   if (job.logs && job.logs.length > 0) setRunnerLog(job.logs.join("\n"));
   if (job.kind === "sweep") {
     renderSweepResults(job.rows, job.csv, job.residualsPlot);
+    if (job.analyticalComparison) renderAnalyticalComparison(job.analyticalComparison);
   } else if (job.kind === "validation" && job.validationRows.length > 0) {
     renderLiveValidationRows(job.validationRows);
   }
@@ -522,8 +593,31 @@ async function cancelActiveJob() {
 
 async function importResultsFolder() {
   const dirStr = document.getElementById("results.import_path_input").value.trim();
-  const res = await apiPost("/api/results/import", { directory: dirStr });
+  const res = await apiPost("/api/results/import", { directory: dirStr, geometry: currentPayload() });
   renderSweepResults(res.rows || [], res.csv || "", res.residualsPlot || "");
+  renderAnalyticalComparison(res.analyticalComparison);
+  setStatus(res.message);
+}
+
+async function loadSampleResults() {
+  const sampleSel = document.getElementById("results.sample_select");
+  const sampleId = sampleSel ? sampleSel.value : "subsonic_simplefoam";
+  setStatus("Loading pre-computed OpenFOAM sample results...");
+  const res = await apiPost("/api/results/sample", { sampleId: sampleId });
+  if (res.condition) {
+    document.getElementById("kpi.mach").textContent = String(res.condition.mach);
+    document.getElementById("kpi.solver").textContent = String(res.condition.solver);
+    document.getElementById("kpi.pressure").textContent = Number(res.condition.dynamicPressurePa || 0).toLocaleString() + " Pa";
+  }
+  if (res.logs && res.logs.length > 0) setRunnerLog(res.logs.join("\n"));
+  if (res.mesh3d) {
+    state.mesh3d = res.mesh3d;
+    const modeSel = document.getElementById("viewport.mode_select");
+    if (modeSel) modeSel.value = "cp";
+    update3DViewport();
+  }
+  renderSweepResults(res.rows || [], res.csv || "", res.residualsPlot || "");
+  renderAnalyticalComparison(res.analyticalComparison);
   setStatus(res.message);
 }
 
@@ -588,6 +682,18 @@ async function initializeStudio() {
     }
   }
 
+  const samplesRes = await apiGet("/api/results/samples");
+  const sampleSel = document.getElementById("results.sample_select");
+  if (sampleSel && Array.isArray(samplesRes.samples)) {
+    sampleSel.textContent = "";
+    samplesRes.samples.forEach(function (sample) {
+      const opt = document.createElement("option");
+      opt.value = sample.id;
+      opt.textContent = sample.label;
+      sampleSel.appendChild(opt);
+    });
+  }
+
   await evaluateCondition();
   await buildGeometry();
 }
@@ -629,6 +735,9 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.querySelector('[data-testid="results.import_btn"]').addEventListener("click", function () {
     importResultsFolder().catch(function (err) { setStatus(String(err)); });
+  });
+  document.querySelector('[data-testid="results.load_sample_btn"]').addEventListener("click", function () {
+    loadSampleResults().catch(function (err) { setStatus(String(err)); });
   });
   document.querySelector('[data-testid="results.export_csv_btn"]').addEventListener("click", function () {
     if (!state.resultsCsv) {

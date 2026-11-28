@@ -20,8 +20,10 @@ from urllib.parse import urlparse
 import urllib.request
 import webbrowser
 
+from rocketcfd.analytical import normalize_geometry_params
 from rocketcfd.geometry import PanelMesh
 from rocketcfd.gui.job_runner import JobManager, import_existing_results_payload
+from rocketcfd.gui.sample_results import build_sample_result_payload, list_sample_datasets
 from rocketcfd.gui.studio_compute import (
     build_condition_payload,
     build_default_panel_mesh,
@@ -96,6 +98,7 @@ class StudioSession:
     """Thread-safe active geometry and background OpenFOAM job session."""
 
     panel_mesh: PanelMesh = field(default_factory=build_default_panel_mesh)
+    geometry_params: dict[str, Any] = field(default_factory=lambda: normalize_geometry_params({}))
     jobs: JobManager = field(default_factory=JobManager)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -169,6 +172,9 @@ class StudioHandler(BaseHTTPRequestHandler):
         if route == "/api/defaults":
             self._send_json(HTTPStatus.OK, build_defaults_payload())
             return
+        if route == "/api/results/samples":
+            self._send_json(HTTPStatus.OK, {"ok": True, "samples": list_sample_datasets()})
+            return
         if route.startswith("/api/jobs/"):
             job_id = route[len("/api/jobs/"):].strip("/")
             res = self.session.jobs.poll_job(job_id)
@@ -190,6 +196,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             if new_panel is not None:
                 with self.session.lock:
                     self.session.panel_mesh = new_panel
+                    self.session.geometry_params = normalize_geometry_params(payload)
             self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
             return
 
@@ -227,7 +234,23 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         if route == "/api/results/import":
-            result = import_existing_results_payload(str(payload.get("directory", "")))
+            with self.session.lock:
+                geom_params = dict(self.session.geometry_params)
+            raw_geom = payload.get("geometry")
+            if isinstance(raw_geom, dict):
+                geom_params = normalize_geometry_params(raw_geom)
+            result = import_existing_results_payload(str(payload.get("directory", "")), geometry_params=geom_params)
+            self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
+            return
+
+        if route == "/api/results/sample":
+            with self.session.lock:
+                current_panel = self.session.panel_mesh
+                geom_params = dict(self.session.geometry_params)
+            sample_id = str(payload.get("sampleId") or payload.get("sample_id") or "subsonic_simplefoam").strip()
+            result = build_sample_result_payload(sample_id, current_panel, geom_params)
+            if result.get("ok") and isinstance(result.get("mesh3d"), dict):
+                result["mesh3d"]["vertexCount"] = int(current_panel.vertices.shape[0])
             self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
             return
 

@@ -124,6 +124,19 @@ def test_webview_http_endpoints_end_to_end(tmp_path: Path) -> None:
         assert tacc_res["ok"] is True
         assert "#SBATCH -A TG-TEST" in str(tacc_res["script"])
 
+        with urllib.request.urlopen(f"{base}/api/results/samples", timeout=5) as resp:
+            samples_data = json.loads(resp.read().decode("utf-8"))
+            assert samples_data["ok"] is True
+            assert len(samples_data["samples"]) == 3
+
+        sample_res = _post("/api/results/sample", {"sampleId": "supersonic_rhocentral"})
+        assert sample_res["ok"] is True
+        assert len(sample_res["rows"]) == 4
+        assert len(sample_res["analyticalComparison"]["rows"]) == 4
+        assert str(sample_res["residualsPlot"]).startswith("data:image/png;base64,")
+        assert len(sample_res["mesh3d"]["cpRange"]) == 2
+        assert "Mach 2.00" in str(sample_res["mesh3d"]["cpSource"])
+
         # Start async sweep job and poll status cleanly even without local OpenFOAM installed
         sweep_res = _post(
             "/api/sweep/start",

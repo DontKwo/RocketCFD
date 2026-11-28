@@ -19,6 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from rocketcfd.analytical import compare_cfd_to_analytical
 from rocketcfd.atmosphere import us_standard_atmosphere
 from rocketcfd.flow import FlowCondition
 from rocketcfd.geometry import PanelMesh
@@ -201,6 +202,7 @@ class JobManager:
                 "rows": [],
                 "csv": "",
                 "residualsPlot": "",
+                "analyticalComparison": None,
                 "validationRows": [],
                 "cancelEvent": cancel_ev,
             }
@@ -256,6 +258,7 @@ class JobManager:
                     self._jobs[job_id]["status"] = "completed"
                     self._jobs[job_id]["rows"] = _serialize_table_dicts(cases)
                     self._jobs[job_id]["csv"] = _encode_results_csv(cases)
+                    self._jobs[job_id]["analyticalComparison"] = compare_cfd_to_analytical(cases, payload)
                     _hist, plot_uri = _latest_residuals_from_dirs(self._jobs[job_id]["runDirs"])
                     if plot_uri:
                         self._jobs[job_id]["residualsPlot"] = plot_uri
@@ -300,6 +303,7 @@ class JobManager:
                 "rows": [],
                 "csv": "",
                 "residualsPlot": "",
+                "analyticalComparison": None,
                 "validationRows": [],
                 "cancelEvent": cancel_ev,
             }
@@ -367,6 +371,7 @@ class JobManager:
                 "rows": list(job["rows"]),
                 "csv": job["csv"],
                 "residualsPlot": job["residualsPlot"],
+                "analyticalComparison": job.get("analyticalComparison"),
                 "validationRows": list(job["validationRows"]),
             }
             if job["status"] == "running" and job["runDirs"] and not snapshot["residualsPlot"]:
@@ -375,8 +380,11 @@ class JobManager:
         return {"ok": True, "job": snapshot}
 
 
-def import_existing_results_payload(directory_str: str) -> dict[str, Any]:
-    """Import completed OpenFOAM case results, residuals, and CSV from a folder."""
+def import_existing_results_payload(
+    directory_str: str,
+    geometry_params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Import completed OpenFOAM case results, residuals, analytical comparison, and CSV."""
     raw_dir = directory_str.strip()
     if not raw_dir:
         return {"ok": False, "error": "Enter a directory path containing solved OpenFOAM cases."}
@@ -402,4 +410,5 @@ def import_existing_results_payload(directory_str: str) -> dict[str, Any]:
         "rows": _serialize_table_dicts(all_cases),
         "csv": _encode_results_csv(all_cases),
         "residualsPlot": plot_uri,
+        "analyticalComparison": compare_cfd_to_analytical(all_cases, geometry_params),
     }

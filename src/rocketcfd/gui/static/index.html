@@ -197,6 +197,14 @@
         <span class="muted">Drag to orbit, scroll to zoom, right-drag to pan.</span>
       </div>
       <div id="viewport3d.host" class="viewport-stage"></div>
+      <div id="viewport.cp_legend" class="cp-legend-bar">
+        <span id="viewport.cp_source" class="cp-legend-source">Modified-Newtonian Preview</span>
+        <div class="cp-legend-scale">
+          <span id="viewport.cp_min">0.00</span>
+          <div id="viewport.cp_gradient" class="cp-gradient-strip"></div>
+          <span id="viewport.cp_max">1.40</span>
+        </div>
+      </div>
     </section>
 
     <section id="panel.imageView" class="card chart-card" hidden>
@@ -206,6 +214,11 @@
 
     <section id="panel.resultsView" class="card" hidden>
       <div class="controls-bar">
+        <label class="control-group" for="results.sample_select">
+          <span>Pre-Computed OpenFOAM Sample</span>
+          <select id="results.sample_select" data-testid="results.sample_select"></select>
+        </label>
+        <button type="button" class="btn-primary" id="results.load_sample_btn" data-testid="results.load_sample_btn">Load Sample CFD Results</button>
         <label class="control-group" for="results.import_path_input">
           <span>Import Existing OpenFOAM Case Folder</span>
           <input id="results.import_path_input" type="text" placeholder="~/rocketcfd-openfoam-cases" data-testid="results.import_path_input" />
@@ -216,6 +229,9 @@
       <div id="residuals.wrap" class="chart-card" style="margin-top: 12px;">
         <img id="residuals.image" class="chart-img" alt="OpenFOAM Residual Convergence Chart" hidden />
         <p id="residuals.empty" class="muted">Live solver residuals and convergence curves appear here during or after a sweep.</p>
+      </div>
+      <div id="results.analytical_host" class="table-wrap" style="margin-top: 12px;">
+        <p class="muted">CFD vs. Analytical (Barrowman / DATCOM) accuracy envelope appears after loading sample results, importing a case, or running a sweep.</p>
       </div>
       <div id="results.table_host" class="table-wrap" style="margin-top: 12px;">
         <p class="muted">No solved aerodynamic coefficient rows yet.</p>

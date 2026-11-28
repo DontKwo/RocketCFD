@@ -380,6 +380,24 @@
       "test_node_id": "playwright::viewport3d::tabs.viewport3d_btn",
       "sequence_number": 42,
       "screen_state_id": "viewport3d"
+    },
+    {
+      "control_id": "results.sample_select",
+      "input_kind": "mouse",
+      "trusted": true,
+      "control_state": "enabled",
+      "test_node_id": "playwright::results::results.sample_select",
+      "sequence_number": 43,
+      "screen_state_id": "results"
+    },
+    {
+      "control_id": "results.load_sample_btn",
+      "input_kind": "mouse",
+      "trusted": true,
+      "control_state": "enabled",
+      "test_node_id": "playwright::results::results.load_sample_btn",
+      "sequence_number": 44,
+      "screen_state_id": "results"
     }
   ]
 }
