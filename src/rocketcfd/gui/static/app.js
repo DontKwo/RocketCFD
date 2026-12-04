@@ -20,6 +20,16 @@ const state = {
   }
 };
 
+function themeColor(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function setHtml(el, html) {
+  const isTable = html.startsWith("<thead");
+  const doc = new DOMParser().parseFromString(isTable ? "<table>" + html + "</table>" : html, "text/html");
+  el.replaceChildren(...(isTable ? doc.querySelector("table") : doc.body).childNodes);
+}
+
 function setStatus(message) {
   const banner = document.getElementById("status.banner");
   if (banner) banner.textContent = message;
@@ -145,7 +155,7 @@ function renderCanvas2DFallback(host, meshData) {
   host.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   if (!ctx || !meshData) return;
-  ctx.fillStyle = "#0b1222";
+  ctx.fillStyle = themeColor("--input-bg");
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const pos = meshData.positions || [];
@@ -157,7 +167,7 @@ function renderCanvas2DFallback(host, meshData) {
   const offsetX = canvas.width * 0.12 - bounds[0] * scale;
   const offsetY = canvas.height * 0.52;
 
-  ctx.strokeStyle = "#38bdf8";
+  ctx.strokeStyle = themeColor("--accent");
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   for (let triIdx = 0; triIdx + 2 < idx.length; triIdx += 3) {
@@ -347,7 +357,7 @@ function renderValidationTable(rows) {
   if (!host) return;
   host.textContent = "";
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Benchmark</th><th>Metric</th><th>Reference Value</th></tr></thead><tbody></tbody>";
+  setHtml(table, "<thead><tr><th>Benchmark</th><th>Metric</th><th>Reference Value</th></tr></thead><tbody></tbody>");
   const tbody = table.querySelector("tbody");
   (rows || []).forEach(function (item) {
     const tr = document.createElement("tr");
@@ -377,13 +387,13 @@ function renderSweepResults(rows, csvText, residualsPlot) {
   const host = document.getElementById("results.table_host");
   host.textContent = "";
   if (!rows || rows.length === 0) {
-    host.innerHTML = "<p class='muted'>No solved aerodynamic coefficient rows yet.</p>";
+    setHtml(host, "<p class='muted'>No solved aerodynamic coefficient rows yet.</p>");
     return;
   }
   const cols = Object.keys(rows[0]);
   const table = document.createElement("table");
   const headHtml = cols.map(function (col) { return "<th>" + col + "</th>"; }).join("");
-  table.innerHTML = "<thead><tr>" + headHtml + "</tr></thead><tbody></tbody>";
+  setHtml(table, "<thead><tr>" + headHtml + "</tr></thead><tbody></tbody>");
   const tbody = table.querySelector("tbody");
   rows.forEach(function (row) {
     const tr = document.createElement("tr");
@@ -403,7 +413,7 @@ function renderAnalyticalComparison(comp) {
   host.textContent = "";
   const rows = comp && Array.isArray(comp.rows) ? comp.rows : [];
   if (rows.length === 0) {
-    host.innerHTML = "<p class='muted'>CFD vs. Analytical (Barrowman / DATCOM) accuracy envelope appears after loading sample results, importing a case, or running a sweep.</p>";
+    setHtml(host, "<p class='muted'>CFD vs. Analytical (Barrowman / DATCOM) accuracy envelope appears after loading sample results, importing a case, or running a sweep.</p>");
     return;
   }
   const heading = document.createElement("h3");
@@ -412,7 +422,7 @@ function renderAnalyticalComparison(comp) {
   host.appendChild(heading);
 
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Case</th><th>Mach</th><th>Alpha (deg)</th><th>CFD Cd</th><th>Analytical Cd</th><th>Delta %</th><th>CFD Cl</th><th>Analytical Cl</th><th>CFD Xcp (m)</th><th>Analytical Xcp (m)</th><th>Envelope Band</th><th>Status</th></tr></thead><tbody></tbody>";
+  setHtml(table, "<thead><tr><th>Case</th><th>Mach</th><th>Alpha (deg)</th><th>CFD Cd</th><th>Analytical Cd</th><th>Delta %</th><th>CFD Cl</th><th>Analytical Cl</th><th>CFD Xcp (m)</th><th>Analytical Xcp (m)</th><th>Envelope Band</th><th>Status</th></tr></thead><tbody></tbody>");
   const tbody = table.querySelector("tbody");
   rows.forEach(function (item) {
     const tr = document.createElement("tr");
@@ -454,7 +464,7 @@ function renderLiveValidationRows(rows) {
   host.textContent = "";
   if (!rows || rows.length === 0) return;
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Benchmark Case</th><th>Computed</th><th>Reference</th><th>Delta %</th><th>Status</th></tr></thead><tbody></tbody>";
+  setHtml(table, "<thead><tr><th>Benchmark Case</th><th>Computed</th><th>Reference</th><th>Delta %</th><th>Status</th></tr></thead><tbody></tbody>");
   const tbody = table.querySelector("tbody");
   rows.forEach(function (item) {
     const tr = document.createElement("tr");
@@ -538,7 +548,7 @@ async function exportCase() {
   if (host) {
     host.textContent = "";
     const table = document.createElement("table");
-    table.innerHTML = "<thead><tr><th>Generated Case File</th></tr></thead><tbody></tbody>";
+    setHtml(table, "<thead><tr><th>Generated Case File</th></tr></thead><tbody></tbody>");
     const tbody = table.querySelector("tbody");
     (res.files || []).forEach(function (rel) {
       const tr = document.createElement("tr");

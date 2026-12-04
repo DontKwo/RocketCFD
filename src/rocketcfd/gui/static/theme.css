@@ -1,0 +1,68 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --panel: #111c33;
+  --panel-border: #1e3154;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --primary: #22c55e;
+  --primary-text: #052e16;
+  --input-bg: #0f172a;
+  --cp-low: #2673f5;
+  --cp-mid: #80e6c2;
+  --cp-high: #fa4014;
+  --badge-pass-bg: #14532d;
+  --badge-pass-text: #bbf7d0;
+  --badge-caution-bg: #78350f;
+  --badge-caution-text: #fde68a;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f1f5f9;
+  --panel: #ffffff;
+  --panel-border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #0369a1;
+  --primary: #15803d;
+  --primary-text: #ffffff;
+  --input-bg: #f8fafc;
+  --cp-low: #1d4ed8;
+  --cp-mid: #10b981;
+  --cp-high: #dc2626;
+  --badge-pass-bg: #dcfce7;
+  --badge-pass-text: #166534;
+  --badge-caution-bg: #fef3c7;
+  --badge-caution-text: #92400e;
+}
+
+:root {
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-9: 9px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --radius-8: 8px;
+  --radius-10: 10px;
+  --radius-12: 12px;
+  --radius-999: 999px;
+  --border-1: 1px;
+  --border-2: 2px;
+  --border-4: 4px;
+  --size-12: 12px;
+  --size-44: 44px;
+  --size-160: 160px;
+  --size-200: 200px;
+  --size-220: 220px;
+  --size-320: 320px;
+  --size-360: 360px;
+  --size-375: 375px;
+  --size-465: 465px;
+  --size-1420: 1420px;
+}

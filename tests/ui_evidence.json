@@ -1,7 +1,7 @@
 {
   "run_id": "rocketcfd-playwright-edge",
   "framework": "web",
-  "commit": "HEAD",
+  "commit": "7e76669439ffbd4d75d961c77997bb0011f7502c",
   "interactions": [
     {
       "control_id": "viewport.mode_select",
@@ -10,7 +10,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::viewport3d::viewport.mode_select",
       "sequence_number": 1,
-      "screen_state_id": "viewport3d"
+      "screen_state_id": "viewport3d",
+      "source_hash": "8072e1721e05492d"
     },
     {
       "control_id": "viewport.reset_btn",
@@ -19,7 +20,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::viewport3d::viewport.reset_btn",
       "sequence_number": 2,
-      "screen_state_id": "viewport3d"
+      "screen_state_id": "viewport3d",
+      "source_hash": "7b86e446bb541413"
     },
     {
       "control_id": "rocket.nosecone_shape",
@@ -28,7 +30,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.nosecone_shape",
       "sequence_number": 3,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "1fba8199c6f3d8d6"
     },
     {
       "control_id": "rocket.nosecone_length",
@@ -37,7 +40,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.nosecone_length",
       "sequence_number": 4,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "edea12b681c1442d"
     },
     {
       "control_id": "rocket.body_length",
@@ -46,7 +50,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.body_length",
       "sequence_number": 5,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "ea380a867f05b864"
     },
     {
       "control_id": "rocket.diameter",
@@ -55,7 +60,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.diameter",
       "sequence_number": 6,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "0b6d49a5370e9871"
     },
     {
       "control_id": "rocket.fin_count",
@@ -64,7 +70,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.fin_count",
       "sequence_number": 7,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "16776b85f2390702"
     },
     {
       "control_id": "rocket.fin_span",
@@ -73,7 +80,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.fin_span",
       "sequence_number": 8,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "3b754f4741e1e5f8"
     },
     {
       "control_id": "rocket.build_btn",
@@ -82,7 +90,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::rocket.build_btn",
       "sequence_number": 9,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "106b2397d5cbeb68"
     },
     {
       "control_id": "rocket.source_select",
@@ -91,7 +100,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::rocket.source_select",
       "sequence_number": 10,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "45212e7b1bbb12fd"
     },
     {
       "control_id": "cad.file_input",
@@ -100,7 +110,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.file_input",
       "sequence_number": 11,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "b24dbafa59808b60"
     },
     {
       "control_id": "cad.unit_select",
@@ -109,7 +120,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.unit_select",
       "sequence_number": 12,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "65625ddc378cc697"
     },
     {
       "control_id": "cad.scale_input",
@@ -118,7 +130,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.scale_input",
       "sequence_number": 13,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "dd9688398f46b85e"
     },
     {
       "control_id": "cad.rot_x_input",
@@ -127,7 +140,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.rot_x_input",
       "sequence_number": 14,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "5643aac896be10e5"
     },
     {
       "control_id": "cad.rot_y_input",
@@ -136,7 +150,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.rot_y_input",
       "sequence_number": 15,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "9b54ede9ff490a3f"
     },
     {
       "control_id": "cad.rot_z_input",
@@ -145,7 +160,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.rot_z_input",
       "sequence_number": 16,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "0a6b62634e718aa2"
     },
     {
       "control_id": "cad.apply_btn",
@@ -154,7 +170,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::cad::cad.apply_btn",
       "sequence_number": 17,
-      "screen_state_id": "cad"
+      "screen_state_id": "cad",
+      "source_hash": "82cb66ad445395f8"
     },
     {
       "control_id": "tabs.geometry_btn",
@@ -163,7 +180,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::geometry::tabs.geometry_btn",
       "sequence_number": 18,
-      "screen_state_id": "geometry"
+      "screen_state_id": "geometry",
+      "source_hash": "a8c2982d2e1d423a"
     },
     {
       "control_id": "flow.altitude_input",
@@ -172,7 +190,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::flow.altitude_input",
       "sequence_number": 19,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "25a7f8c57c67e160"
     },
     {
       "control_id": "flow.velocity_input",
@@ -181,7 +200,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::flow.velocity_input",
       "sequence_number": 20,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "5ccd289c36600ef6"
     },
     {
       "control_id": "flow.alpha_input",
@@ -190,7 +210,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::flow.alpha_input",
       "sequence_number": 21,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "1244411e9dca3d64"
     },
     {
       "control_id": "flow.mesh_preset",
@@ -199,7 +220,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::flow.mesh_preset",
       "sequence_number": 22,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "1c8a482547645f45"
     },
     {
       "control_id": "flow.compute_btn",
@@ -208,7 +230,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::flow.compute_btn",
       "sequence_number": 23,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "50db1bfb68068b1a"
     },
     {
       "control_id": "tabs.solver_btn",
@@ -217,7 +240,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::tabs.solver_btn",
       "sequence_number": 24,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "755c376b1ed40421"
     },
     {
       "control_id": "flow.export_btn",
@@ -226,7 +250,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::solver::flow.export_btn",
       "sequence_number": 25,
-      "screen_state_id": "solver"
+      "screen_state_id": "solver",
+      "source_hash": "c045e4a70f454384"
     },
     {
       "control_id": "runner.backend_select",
@@ -235,7 +260,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::runner::runner.backend_select",
       "sequence_number": 26,
-      "screen_state_id": "runner"
+      "screen_state_id": "runner",
+      "source_hash": "5efabd2f73d0bc22"
     },
     {
       "control_id": "runner.cores_input",
@@ -244,7 +270,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::runner::runner.cores_input",
       "sequence_number": 27,
-      "screen_state_id": "runner"
+      "screen_state_id": "runner",
+      "source_hash": "0534c5ac09b13222"
     },
     {
       "control_id": "runner.sweep_velocities",
@@ -253,7 +280,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::runner::runner.sweep_velocities",
       "sequence_number": 28,
-      "screen_state_id": "runner"
+      "screen_state_id": "runner",
+      "source_hash": "9a04413001cc4c56"
     },
     {
       "control_id": "runner.sweep_alphas",
@@ -262,7 +290,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::runner::runner.sweep_alphas",
       "sequence_number": 29,
-      "screen_state_id": "runner"
+      "screen_state_id": "runner",
+      "source_hash": "79fe994f5dc56e8f"
     },
     {
       "control_id": "runner.start_sweep_btn",
@@ -271,7 +300,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::runner::runner.start_sweep_btn",
       "sequence_number": 30,
-      "screen_state_id": "runner"
+      "screen_state_id": "runner",
+      "source_hash": "9c21781f70d3e231"
     },
     {
       "control_id": "runner.cancel_btn",
@@ -280,7 +310,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::runner::runner.cancel_btn",
       "sequence_number": 31,
-      "screen_state_id": "runner"
+      "screen_state_id": "runner",
+      "source_hash": "2dbb0f689ac0bced"
     },
     {
       "control_id": "tabs.results_btn",
@@ -289,7 +320,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::results::tabs.results_btn",
       "sequence_number": 32,
-      "screen_state_id": "results"
+      "screen_state_id": "results",
+      "source_hash": "db37b5cbd2439e91"
     },
     {
       "control_id": "results.import_path_input",
@@ -298,7 +330,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::results::results.import_path_input",
       "sequence_number": 33,
-      "screen_state_id": "results"
+      "screen_state_id": "results",
+      "source_hash": "c30f56fb33bf1d69"
     },
     {
       "control_id": "results.import_btn",
@@ -307,7 +340,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::results::results.import_btn",
       "sequence_number": 34,
-      "screen_state_id": "results"
+      "screen_state_id": "results",
+      "source_hash": "15b04d5a1c1fe289"
     },
     {
       "control_id": "results.export_csv_btn",
@@ -316,7 +350,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::results::results.export_csv_btn",
       "sequence_number": 35,
-      "screen_state_id": "results"
+      "screen_state_id": "results",
+      "source_hash": "169305a02b4bb66f"
     },
     {
       "control_id": "tabs.validation_btn",
@@ -325,7 +360,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::validation::tabs.validation_btn",
       "sequence_number": 36,
-      "screen_state_id": "validation"
+      "screen_state_id": "validation",
+      "source_hash": "ef90fd71335a0517"
     },
     {
       "control_id": "tacc.host_input",
@@ -334,7 +370,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::validation::tacc.host_input",
       "sequence_number": 37,
-      "screen_state_id": "validation"
+      "screen_state_id": "validation",
+      "source_hash": "21564089b8e9acc1"
     },
     {
       "control_id": "tacc.allocation_input",
@@ -343,7 +380,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::validation::tacc.allocation_input",
       "sequence_number": 38,
-      "screen_state_id": "validation"
+      "screen_state_id": "validation",
+      "source_hash": "f8ec9f405c4c2c82"
     },
     {
       "control_id": "tacc.generate_btn",
@@ -352,7 +390,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::validation::tacc.generate_btn",
       "sequence_number": 39,
-      "screen_state_id": "validation"
+      "screen_state_id": "validation",
+      "source_hash": "28a9c5da8037fcae"
     },
     {
       "control_id": "validation.run_live_btn",
@@ -361,7 +400,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::validation::validation.run_live_btn",
       "sequence_number": 40,
-      "screen_state_id": "validation"
+      "screen_state_id": "validation",
+      "source_hash": "574be5104cb157ce"
     },
     {
       "control_id": "header.theme_toggle",
@@ -370,7 +410,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::header::header.theme_toggle",
       "sequence_number": 41,
-      "screen_state_id": "header"
+      "screen_state_id": "header",
+      "source_hash": "444cfcabc7195bd9"
     },
     {
       "control_id": "tabs.viewport3d_btn",
@@ -379,7 +420,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::viewport3d::tabs.viewport3d_btn",
       "sequence_number": 42,
-      "screen_state_id": "viewport3d"
+      "screen_state_id": "viewport3d",
+      "source_hash": "6a809b19d802142d"
     },
     {
       "control_id": "results.sample_select",
@@ -388,7 +430,8 @@
       "control_state": "enabled",
       "test_node_id": "playwright::results::results.sample_select",
       "sequence_number": 43,
-      "screen_state_id": "results"
+      "screen_state_id": "results",
+      "source_hash": "70aa6259180cd9fa"
     },
     {
       "control_id": "results.load_sample_btn",
@@ -397,7 +440,9 @@
       "control_state": "enabled",
       "test_node_id": "playwright::results::results.load_sample_btn",
       "sequence_number": 44,
-      "screen_state_id": "results"
+      "screen_state_id": "results",
+      "source_hash": "e44fd96795c88e57"
     }
-  ]
+  ],
+  "layout_findings": []
 }

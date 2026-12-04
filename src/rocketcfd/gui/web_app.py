@@ -155,6 +155,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         static_routes = {
             "/": self.static_dir / "index.html",
             "/index.html": self.static_dir / "index.html",
+            "/theme.css": self.static_dir / "theme.css",
             "/styles.css": self.static_dir / "styles.css",
             "/app.js": self.static_dir / "app.js",
             "/icon.png": self.assets_dir / "icon.png",
