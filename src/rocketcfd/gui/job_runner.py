@@ -15,7 +15,6 @@ from typing import Any
 import uuid
 
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -23,6 +22,7 @@ from rocketcfd.analytical import compare_cfd_to_analytical
 from rocketcfd.atmosphere import us_standard_atmosphere
 from rocketcfd.flow import FlowCondition
 from rocketcfd.geometry import PanelMesh
+from rocketcfd.gui import theme
 from rocketcfd.gui.openfoam_results import RESULT_HEADERS, format_case_table_rows
 from rocketcfd.openfoam.case_result import OpenFoamCaseResult, find_case_roots, import_case_results, run_openfoam_sweep
 from rocketcfd.openfoam.execution import ExecutionBackend, NativeLinuxExecutionBackend, NativeLinuxSettings, WslExecutionBackend, WslSettings
@@ -31,6 +31,8 @@ from rocketcfd.openfoam.runner import solve_log_filename, stream_process
 from rocketcfd.openfoam.settings import SolverSettings, mesh_settings_for_preset
 from rocketcfd.sweep import SweepAxis, build_conditions, parse_values
 from rocketcfd.validation.runner import default_validation_suite, full_canonical_validation_suite, run_validation_suite
+
+matplotlib.use("Agg")
 
 
 @dataclass
@@ -110,22 +112,22 @@ def _render_residuals_plot(residuals: dict[str, tuple[np.ndarray, np.ndarray]]) 
     """Render semilog residual convergence chart as a PNG base64 data URI."""
     if not residuals:
         return ""
-    fig, axis_res = plt.subplots(figsize=(9.5, 3.8), facecolor="#0f172a")
-    axis_res.set_facecolor("#0f172a")
-    axis_res.tick_params(colors="#cbd5e1", labelsize=9)
+    fig, axis_res = plt.subplots(figsize=(9.5, 3.8), facecolor=theme.PLOT_BG)
+    axis_res.set_facecolor(theme.PLOT_BG)
+    axis_res.tick_params(colors=theme.PLOT_TICK, labelsize=9)
     for spine in axis_res.spines.values():
-        spine.set_color("#334155")
+        spine.set_color(theme.PLOT_SPINE)
     for field_name, (times, vals) in sorted(residuals.items()):
         positive = vals[vals > 0.0]
         if len(positive) == 0:
             continue
         valid_mask = vals > 0.0
         axis_res.semilogy(times[valid_mask], vals[valid_mask], linewidth=1.6, label=field_name)
-    axis_res.set_title("OpenFOAM Residual Convergence History", color="#f8fafc", fontsize=11, pad=8)
-    axis_res.set_xlabel("Iteration / Time", color="#94a3b8", fontsize=9)
-    axis_res.set_ylabel("Initial Residual (log scale)", color="#94a3b8", fontsize=9)
-    axis_res.grid(True, which="both", color="#1e293b", linestyle="--", linewidth=0.7)
-    axis_res.legend(loc="upper right", fontsize=8, facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+    axis_res.set_title("OpenFOAM Residual Convergence History", color=theme.PLOT_TITLE, fontsize=11, pad=8)
+    axis_res.set_xlabel("Iteration / Time", color=theme.PLOT_LABEL, fontsize=9)
+    axis_res.set_ylabel("Initial Residual (log scale)", color=theme.PLOT_LABEL, fontsize=9)
+    axis_res.grid(True, which="both", color=theme.PLOT_GRID, linestyle="--", linewidth=0.7)
+    axis_res.legend(loc="upper right", fontsize=8, facecolor=theme.PLOT_GRID, edgecolor=theme.PLOT_SPINE, labelcolor=theme.PLOT_TITLE)
     fig.tight_layout(pad=1.2)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=fig.get_facecolor())

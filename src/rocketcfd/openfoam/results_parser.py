@@ -139,4 +139,9 @@ def parse_residual_history(log_path: Path) -> dict[str, tuple[np.ndarray, np.nda
         continuity_match = _CONTINUITY_RE.search(stripped)
         if continuity_match:
             series.setdefault(CONTINUITY_FIELD, []).append((time, abs(float(continuity_match.group(1)))))
-    return {field: (np.array([t for t, _ in rows]), np.array([r for _, r in rows])) for field, rows in series.items()}
+    result: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for field, rows in series.items():
+        times = np.array([t for t, _ in rows])
+        values = np.array([r for _, r in rows])
+        result[field] = (times, values)
+    return result

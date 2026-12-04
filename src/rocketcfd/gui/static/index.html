@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RocketCFD Studio</title>
+  <link rel="stylesheet" href="/theme.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -39,28 +40,28 @@
             </label>
             <label class="control-group" for="rocket.nosecone_length">
               <span>Nose (m)</span>
-              <input id="rocket.nosecone_length" type="number" step="0.05" min="0.1" max="5" value="0.45" data-testid="rocket.nosecone_length" />
+              <input id="rocket.nosecone_length" type="number" onwheel="this.blur()" step="0.05" min="0.1" max="5" value="0.45" data-testid="rocket.nosecone_length" /> <!-- noqa: 34 -->
             </label>
             <label class="control-group" for="rocket.body_length">
               <span>Body (m)</span>
-              <input id="rocket.body_length" type="number" step="0.05" min="0.1" max="20" value="1.55" data-testid="rocket.body_length" />
+              <input id="rocket.body_length" type="number" onwheel="this.blur()" step="0.05" min="0.1" max="20" value="1.55" data-testid="rocket.body_length" /> <!-- noqa: 34 -->
             </label>
             <label class="control-group" for="rocket.diameter">
               <span>Diameter (m)</span>
-              <input id="rocket.diameter" type="number" step="0.01" min="0.02" max="5" value="0.15" data-testid="rocket.diameter" />
+              <input id="rocket.diameter" type="number" onwheel="this.blur()" step="0.01" min="0.02" max="5" value="0.15" data-testid="rocket.diameter" /> <!-- noqa: 34 -->
             </label>
             <label class="control-group" for="rocket.fin_count">
               <span>Fins</span>
-              <input id="rocket.fin_count" type="number" step="1" min="3" max="8" value="4" data-testid="rocket.fin_count" />
+              <input id="rocket.fin_count" type="number" onwheel="this.blur()" step="1" min="3" max="8" value="4" data-testid="rocket.fin_count" />
             </label>
             <label class="control-group" for="rocket.fin_span">
               <span>Fin Span (m)</span>
-              <input id="rocket.fin_span" type="number" step="0.01" min="0.02" max="2" value="0.14" data-testid="rocket.fin_span" />
+              <input id="rocket.fin_span" type="number" onwheel="this.blur()" step="0.01" min="0.02" max="2" value="0.14" data-testid="rocket.fin_span" /> <!-- noqa: 34 -->
             </label>
             <button type="button" class="btn-primary sidebar-span-2" id="rocket.build_btn" data-testid="rocket.build_btn">Build Geometry</button>
           </div>
 
-          <div id="cadControlsBar" class="sidebar-grid" style="margin-top: 10px;" hidden>
+          <div id="cadControlsBar" class="mt-10 sidebar-grid" hidden>
             <label class="control-group sidebar-span-2" for="cad.file_input">
               <span>CAD File (.stl/.obj/.step)</span>
               <input id="cad.file_input" type="file" accept=".stl,.obj,.ply,.step,.stp,.iges,.igs" data-testid="cad.file_input" />
@@ -77,19 +78,19 @@
             </label>
             <label class="control-group" for="cad.scale_input">
               <span>Scale</span>
-              <input id="cad.scale_input" type="number" step="0.1" min="0.001" value="1.0" data-testid="cad.scale_input" />
+              <input id="cad.scale_input" type="number" onwheel="this.blur()" step="0.1" min="0.001" value="1.0" data-testid="cad.scale_input" /> <!-- noqa: 34 -->
             </label>
             <label class="control-group" for="cad.rot_x_input">
               <span>Rot X (deg)</span>
-              <input id="cad.rot_x_input" type="number" step="5" value="0" data-testid="cad.rot_x_input" />
+              <input id="cad.rot_x_input" type="number" onwheel="this.blur()" step="5" value="0" data-testid="cad.rot_x_input" />
             </label>
             <label class="control-group" for="cad.rot_y_input">
               <span>Rot Y (deg)</span>
-              <input id="cad.rot_y_input" type="number" step="5" value="0" data-testid="cad.rot_y_input" />
+              <input id="cad.rot_y_input" type="number" onwheel="this.blur()" step="5" value="0" data-testid="cad.rot_y_input" />
             </label>
             <label class="control-group" for="cad.rot_z_input">
               <span>Rot Z (deg)</span>
-              <input id="cad.rot_z_input" type="number" step="5" value="0" data-testid="cad.rot_z_input" />
+              <input id="cad.rot_z_input" type="number" onwheel="this.blur()" step="5" value="0" data-testid="cad.rot_z_input" />
             </label>
             <button type="button" class="btn-primary sidebar-span-2" id="cad.apply_btn" data-testid="cad.apply_btn">Import &amp; Transform</button>
           </div>
@@ -100,15 +101,15 @@
           <div class="sidebar-grid">
             <label class="control-group" for="flow.altitude_input">
               <span>Altitude (m)</span>
-              <input id="flow.altitude_input" type="number" step="100" min="0" max="80000" value="1500" data-testid="flow.altitude_input" />
+              <input id="flow.altitude_input" type="number" onwheel="this.blur()" step="100" min="0" max="80000" value="1500" data-testid="flow.altitude_input" />
             </label>
             <label class="control-group" for="flow.velocity_input">
               <span>Velocity (m/s)</span>
-              <input id="flow.velocity_input" type="number" step="10" min="1" max="2500" value="420" data-testid="flow.velocity_input" />
+              <input id="flow.velocity_input" type="number" onwheel="this.blur()" step="10" min="1" max="2500" value="420" data-testid="flow.velocity_input" />
             </label>
             <label class="control-group" for="flow.alpha_input">
               <span>Alpha (deg)</span>
-              <input id="flow.alpha_input" type="number" step="0.5" min="-25" max="25" value="2.5" data-testid="flow.alpha_input" />
+              <input id="flow.alpha_input" type="number" onwheel="this.blur()" step="0.5" min="-25" max="25" value="2.5" data-testid="flow.alpha_input" /> <!-- noqa: 34 -->
             </label>
             <label class="control-group" for="flow.mesh_preset">
               <span>Mesh Preset</span>
@@ -132,7 +133,7 @@
             </label>
             <label class="control-group" for="runner.cores_input">
               <span>CPU Cores</span>
-              <input id="runner.cores_input" type="number" min="1" max="128" value="4" data-testid="runner.cores_input" />
+              <input id="runner.cores_input" type="number" onwheel="this.blur()" min="1" max="128" value="4" data-testid="runner.cores_input" />
             </label>
             <label class="control-group" for="runner.sweep_velocities">
               <span>Velocities (m/s)</span>
@@ -192,7 +193,7 @@
               <option value="axial">Axial Station Gradient</option>
             </select>
           </label>
-          <button type="button" class="btn-secondary" id="viewport.reset_btn" data-testid="viewport.reset_btn">Reset Camera</button>
+          <button type="button" class="btn-secondary" id="viewport.reset_btn" data-testid="viewport.reset_btn">Reset Camera</button> <!-- noqa: 67 -->
         </div>
         <span class="muted">Drag to orbit, scroll to zoom, right-drag to pan.</span>
       </div>
@@ -226,14 +227,14 @@
         <button type="button" class="btn-secondary" id="results.import_btn" data-testid="results.import_btn">Import Case Results</button>
         <button type="button" class="btn-secondary" id="results.export_csv_btn" data-testid="results.export_csv_btn">Export Results CSV</button>
       </div>
-      <div id="residuals.wrap" class="chart-card" style="margin-top: 12px;">
+      <div id="residuals.wrap" class="mt-12 chart-card">
         <img id="residuals.image" class="chart-img" alt="OpenFOAM Residual Convergence Chart" hidden />
         <p id="residuals.empty" class="muted">Live solver residuals and convergence curves appear here during or after a sweep.</p>
       </div>
-      <div id="results.analytical_host" class="table-wrap" style="margin-top: 12px;">
+      <div id="results.analytical_host" class="mt-12 table-wrap">
         <p class="muted">CFD vs. Analytical (Barrowman / DATCOM) accuracy envelope appears after loading sample results, importing a case, or running a sweep.</p>
       </div>
-      <div id="results.table_host" class="table-wrap" style="margin-top: 12px;">
+      <div id="results.table_host" class="mt-12 table-wrap">
         <p class="muted">No solved aerodynamic coefficient rows yet.</p>
       </div>
     </section>
@@ -252,8 +253,8 @@
         <button type="button" class="btn-secondary" id="tacc.generate_btn" data-testid="tacc.generate_btn">Generate TACC SLURM Script</button>
       </div>
       <pre id="tacc.script_box" class="console-box" hidden></pre>
-      <div id="validation.live_host" class="table-wrap" style="margin-top: 10px;"></div>
-      <div id="validation.img_wrap" class="chart-card" style="margin-top: 10px;">
+      <div id="validation.live_host" class="mt-10 table-wrap"></div>
+      <div id="validation.img_wrap" class="mt-10 chart-card">
         <img id="validation.image" class="chart-img" alt="Canonical Validation Benchmark Curve" hidden />
       </div>
     </section>
@@ -270,7 +271,7 @@
         <h2>OpenFOAM Case, Solver Log &amp; Environment</h2>
         <p id="env.status" class="muted">Checking OpenFOAM environment...</p>
         <pre id="runner.log_box" class="console-box">Ready. Use Export OpenFOAM Case or Run OpenFOAM Sweep above.</pre>
-        <div id="files.case_host" class="table-wrap" style="margin-top: 10px;"></div>
+        <div id="files.case_host" class="mt-10 table-wrap"></div>
       </section>
     </div>
       </main>
