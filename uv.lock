@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [[package]]
@@ -22,31 +22,31 @@ wheels = [
 
 [[package]]
 name = "cadquery-ocp"
-version = "8.0.1.0.0"
+version = "8.0.1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cadquery-ocp-proxy" },
     { name = "vtk" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/d1/e3dacc223744e058ca51177395b322d4c029fbe5e6e7a911ec9eef46c285/cadquery_ocp-8.0.1.0.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:6320b11f7b07734a1f13800ea9f6e502783797330b5c78c26d90d905144e7618", size = 63265571, upload-time = "2026-09-05T11:27:27.055Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/b9/1e7a54ccb15ad60acca6a46796a9f79b78960895033357c9d77faf4742a6/cadquery_ocp-8.0.1.0.0-cp313-cp313-macosx_11_0_x86_64.whl", hash = "sha256:55b72debce8bfef4c7f612fc9b762145c6a59784de60fa178b2d8c7f0cec5454", size = 68116429, upload-time = "2026-09-05T11:27:30.428Z" },
-    { url = "https://files.pythonhosted.org/packages/7b/9a/03b121101d59237cb9648b4c51aef3a22f9c9e0d24180a61e9e06f66c437/cadquery_ocp-8.0.1.0.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:6fb697006c73864122ab93a66659b983e061362a86a24a15022c42e4ab0c93be", size = 61745913, upload-time = "2026-09-05T11:27:33.696Z" },
-    { url = "https://files.pythonhosted.org/packages/3f/89/143e25a76a814a9622c5411e0a5a8f176977bcdce0acf1f5178a5155ce86/cadquery_ocp-8.0.1.0.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:93e4eacac5e0504bc9157a10a134b7dce7719eb4999d79af25d34b35e8d9ab03", size = 67119012, upload-time = "2026-09-05T11:27:38.299Z" },
-    { url = "https://files.pythonhosted.org/packages/8c/61/98e9efa6e3872929d5a5f3ff2447a56ccf3ae0a038495410ed6b970796cb/cadquery_ocp-8.0.1.0.0-cp313-cp313-win_amd64.whl", hash = "sha256:111d71bd5882351570625e35bc982ea3888430e7754fac33975717c796942ae8", size = 47855881, upload-time = "2026-09-05T11:27:41.778Z" },
-    { url = "https://files.pythonhosted.org/packages/ed/91/62e5673598d24e29464c53b8884809f7019078872e13a85bf8aecfb2383f/cadquery_ocp-8.0.1.0.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:b404b2361d28665c3e09a4e3afd1c9022030455e5f1c7afe2b41e3ac25044f5a", size = 63326008, upload-time = "2026-09-05T11:27:45.482Z" },
-    { url = "https://files.pythonhosted.org/packages/6b/6b/ad638fdd482cb0fd1f90bc2e3f4f960a1ff6c57fa2e69660bc6d46daff2a/cadquery_ocp-8.0.1.0.0-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:e21a03b5d1602e7d3aca67822aa1ac656f1ec67e75b4a2e44b3aa3df1ebe266a", size = 68120255, upload-time = "2026-09-05T11:27:48.949Z" },
-    { url = "https://files.pythonhosted.org/packages/91/ee/fdcf1fb1ebe1a90f4f12877a2a6471c9436144539adad61d40b493a7781d/cadquery_ocp-8.0.1.0.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:68efbde1dc7e4519fb78add28f73ab623f3fa48b5ed4c820884f203d1b8e14df", size = 61944094, upload-time = "2026-09-05T11:27:52.595Z" },
-    { url = "https://files.pythonhosted.org/packages/d5/8c/31b43a86e53de77a913b270cdf338c9e353cd412e2bb7e127d4d51b5bd98/cadquery_ocp-8.0.1.0.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:cb2699b200541ad957fa517afd9522d391c6ce78dbbaa3f63d6c466794c1c8e9", size = 67135065, upload-time = "2026-09-05T11:27:56.381Z" },
-    { url = "https://files.pythonhosted.org/packages/ad/be/753191f20d66fd9c24d942727df68c623e618659348e42fdec43f81e3ea2/cadquery_ocp-8.0.1.0.0-cp314-cp314-win_amd64.whl", hash = "sha256:e68fd378338107daffe5a8a99d8a508b451f31719c85420f8b0a2ba28cd37770", size = 48084272, upload-time = "2026-09-05T11:27:59.542Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/83/3cf8b3396ef9691ce580cbaefa0057899627dec68d879162fab286a7a2b0/cadquery_ocp-8.0.1.1.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:244d5a60b79a3df5104e898b73ce0e9624844c6c73ebef037fe1b514926e4754", size = 63340111, upload-time = "2026-10-05T13:35:34.5Z" },
+    { url = "https://files.pythonhosted.org/packages/bd/08/b825df7651876aa82bbc0397d7295e106bfa292a68daa60e60861c746938/cadquery_ocp-8.0.1.1.0-cp313-cp313-macosx_11_0_x86_64.whl", hash = "sha256:a77284e442c34cc7e25292e481b42d9aa0c348376d67a9b18c5bc07db47a2168", size = 68176140, upload-time = "2026-10-05T13:35:38.192Z" },
+    { url = "https://files.pythonhosted.org/packages/86/6e/a7d3ee021d7e3916a2616480789b1b9cb2041ccd01ae2c9f1cacdf306842/cadquery_ocp-8.0.1.1.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:7eac676b3970073ba2c0e799fe98cc65a8cf9c435eb51121dbb1172731d4ba5b", size = 61790003, upload-time = "2026-10-05T13:35:41.729Z" },
+    { url = "https://files.pythonhosted.org/packages/11/c1/b9203cb2ba639e7db1bb7f58575bcb30b356f3960f8dc3fc0a09aa4f719d/cadquery_ocp-8.0.1.1.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:8b1e9c0acb8767193648577197e66790fe0f32e806d63ffcf73e55cf885bcf40", size = 67166058, upload-time = "2026-10-05T13:35:45.58Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/89/11c6969ce7a90457f6805975cbf848e542393845160bc953275fb5dfd094/cadquery_ocp-8.0.1.1.0-cp313-cp313-win_amd64.whl", hash = "sha256:a21260616755d0f7a28faaae0fc277d96636188d0cbbf0cd6b69aee22ae5270e", size = 47922364, upload-time = "2026-10-05T13:35:48.683Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/74/3e26571178300acbf0d52f1a5b4d926145a5dc4dd85308b51c21e35123af/cadquery_ocp-8.0.1.1.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:706a57dd2f6504189b0c25b388aa213b184ea1793b2d33301a7d999480e42465", size = 63374508, upload-time = "2026-10-05T13:35:51.794Z" },
+    { url = "https://files.pythonhosted.org/packages/72/f6/844dcb2be7a9a17326936bf2788d860b3989bfc1f44719ca82ef145ff040/cadquery_ocp-8.0.1.1.0-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:df78b55097f7b757466e060e2d5cb9363887b738b4391c4c2bacbd754477ca58", size = 68186430, upload-time = "2026-10-05T13:35:55.333Z" },
+    { url = "https://files.pythonhosted.org/packages/47/ea/95f7cf79703750af76143447c9a8f50eda88ebc9a6eda3de60c8050533e3/cadquery_ocp-8.0.1.1.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:db71a0d0e306419d34a7b4984781c32d29252f2109ee98a7b5cfd85f93f35ba1", size = 61985457, upload-time = "2026-10-05T13:35:58.6Z" },
+    { url = "https://files.pythonhosted.org/packages/09/98/dfb196ad12d892565f1750c730185775a7a074cb2c12aa5401bf0a08df15/cadquery_ocp-8.0.1.1.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:b438beae54b6687c11de680514d92f6b298b065347aa512734e00527bdd0fbc7", size = 67187569, upload-time = "2026-10-05T13:36:02.687Z" },
+    { url = "https://files.pythonhosted.org/packages/47/97/808e43596be9fd879481acf082f4ba4cbf1cbd156d872d1b34bebf390e2e/cadquery_ocp-8.0.1.1.0-cp314-cp314-win_amd64.whl", hash = "sha256:5f0fc5e0d367e4de40a5d24b435c6474a8e431246ba73c70acf4fa6e35cacb5d", size = 48145416, upload-time = "2026-10-05T13:36:05.819Z" },
 ]
 
 [[package]]
 name = "cadquery-ocp-proxy"
-version = "8.0.1.0.0"
+version = "8.0.1.1.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/36/4a8dbfdf4ab61a7841c36398615c6ab3d3c932d4254b978963690650feea/cadquery_ocp_proxy-8.0.1.0.0-py3-none-any.whl", hash = "sha256:d6a6909a73d2300ca4581ff762ccf0137993ac75c57a2dc82e12bffa3a12b680", size = 3249, upload-time = "2026-09-05T11:31:29.25Z" },
+    { url = "https://files.pythonhosted.org/packages/13/5e/29c3d8c4b290dee82387468a33ac06c663518a167963cdb9ff48e6bbd8f9/cadquery_ocp_proxy-8.0.1.1.0-py3-none-any.whl", hash = "sha256:98c71bb60cfb651afe179b134ab88580fd75384fce0cc6d633f727002cd18abd", size = 3250, upload-time = "2026-10-05T16:23:45.717Z" },
 ]
 
 [[package]]
