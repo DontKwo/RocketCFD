@@ -29,6 +29,7 @@ ALLRUN_SCRIPT = (
     "runApplication blockMesh\n"
     "runApplication surfaceFeatureExtract\n"
     "runApplication snappyHexMesh -overwrite\n"
+    "if [ -d 0/polyMesh ]; then cp -r 0/polyMesh/. constant/polyMesh/; fi\n"
     "restore0Dir\n"
     'runApplication "$(getApplication)"\n'
 )

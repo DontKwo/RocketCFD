@@ -91,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        solver: [simpleFoam]
+        solver: [simpleFoam, rhoSimpleFoam, rhoPimpleFoam, rhoCentralFoam]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

@@ -53,6 +53,7 @@ def test_export_bundle_layout_permissions_and_unicode_dest(
     assert allrun_bytes.startswith(b"#!/bin/sh\n")
     assert b"\r" not in allrun_bytes
     assert b"surfaceFeatureExtract" in allrun_bytes
+    assert b"0/polyMesh" in allrun_bytes
     assert f"application     {expected_solver};" in (bundle.case_dir / "system" / "controlDict").read_text()
 
     with zipfile.ZipFile(bundle.zip_path, "r") as zf:
