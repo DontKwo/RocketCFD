@@ -543,6 +543,8 @@ divSchemes
     div(phi,e)                       {div_prefix}Gauss upwind;
     div(phi,K)                       {div_prefix}Gauss upwind;
     div(phi,Ekp)                     {div_prefix}Gauss upwind;
+    div(phid,p)                      Gauss upwind;
+    div(phiv,p)                      Gauss upwind;
     div(phi,k)                       {div_prefix}Gauss upwind;
     div(phi,omega)                   {div_prefix}Gauss upwind;
     div(phi,nuTilda)                 {div_prefix}Gauss upwind;

@@ -268,7 +268,10 @@ def test_fv_solution_incompressible_uses_gamg_and_pressure_relaxation() -> None:
 
 def test_fv_solution_compressible_pimple_uses_dict_residual_control() -> None:
     text = templates.fv_solution_compressible(1e-4, steady=False)
+    schemes = templates.fv_schemes_compressible(steady=False)
     assert "PIMPLE" in text
     assert "tolerance       0.0001;" in text
     assert "p               0.0001;" not in text
+    assert "div(phiv,p)" in schemes
+    assert "div(phid,p)" in schemes
 
