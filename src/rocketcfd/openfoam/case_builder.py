@@ -92,10 +92,16 @@ def write_mesh_case(
     (mesh_dir / "system" / "blockMeshDict").write_text(
         templates.block_mesh_dict(domain, cell_counts, ground_plane, symmetry_planes)
     )
-    (mesh_dir / "system" / "surfaceFeaturesDict").write_text(templates.surface_features_dict())
+    (mesh_dir / "system" / "surfaceFeatureExtractDict").write_text(templates.surface_feature_extract_dict())
+    bg_cell_size = max(bounds[1] - bounds[0], 1e-9) / max(mesh_settings.background_cell_count, 1)
     (mesh_dir / "system" / "snappyHexMeshDict").write_text(
         templates.snappy_hex_mesh_dict(
-            mesh_settings, location, layer_thickness, mesh_settings.feature_refinement_levels,
+            mesh_settings,
+            location,
+            layer_thickness,
+            mesh_settings.feature_refinement_levels,
+            body_bounds=bounds,
+            background_cell_size=bg_cell_size,
         )
     )
     (mesh_dir / "system" / "fvSchemes").write_text(templates.fv_schemes_incompressible())
@@ -114,37 +120,43 @@ def _turbulence_initial_values(
 
 
 def _write_turbulence_fields(
-    run_dir: Path, solver_settings: SolverSettings, wall_patches: list[str], k0: float, omega0: float, nu_tilda0: float,
-    symmetry_planes: tuple[SymmetryPlane, ...],
-) -> None:
-    if solver_settings.turbulence_model == "kOmegaSST":
-        (run_dir / "0" / "k").write_text(templates.k_field(k0, wall_patches, symmetry_planes))
-        (run_dir / "0" / "omega").write_text(templates.omega_field(omega0, wall_patches, symmetry_planes))
-        (run_dir / "0" / "nut").write_text(templates.nut_field_komega(wall_patches, symmetry_planes))
-    else:
-        (run_dir / "0" / "nuTilda").write_text(templates.nu_tilda_field(nu_tilda0, wall_patches, symmetry_planes))
-        (run_dir / "0" / "nut").write_text(templates.nut_field_sa(wall_patches, symmetry_planes))
-
-
-def write_run_case(
     run_dir: Path,
-    mesh_dir: Path,
+    solver_settings: SolverSettings,
+    wall_patches: list[str],
+    k0: float,
+    omega0: float,
+    nu_tilda0: float,
+    symmetry_planes: tuple[SymmetryPlane, ...],
+    field_dir_name: str = "0",
+    compressible: bool = False,
+) -> None:
+    field_dir = run_dir / field_dir_name
+    if solver_settings.turbulence_model == "kOmegaSST":
+        (field_dir / "k").write_text(templates.k_field(k0, wall_patches, symmetry_planes))
+        (field_dir / "omega").write_text(templates.omega_field(omega0, wall_patches, symmetry_planes))
+        (field_dir / "nut").write_text(templates.nut_field_komega(wall_patches, symmetry_planes))
+    else:
+        (field_dir / "nuTilda").write_text(templates.nu_tilda_field(nu_tilda0, wall_patches, symmetry_planes))
+        (field_dir / "nut").write_text(templates.nut_field_sa(wall_patches, symmetry_planes))
+    if compressible:
+        (field_dir / "alphat").write_text(templates.alphat_field(wall_patches, symmetry_planes))
+
+
+def write_solver_files(
+    run_dir: Path,
     condition: FlowCondition,
     solver_settings: SolverSettings,
     moment_ref: np.ndarray,
     ground_plane: GroundPlane | None,
     reference_length: float,
     symmetry_planes: tuple[SymmetryPlane, ...] = (),
+    field_dir_name: str = "0",
 ) -> SolverSelection:
-    """Writes 0/, constant/, system/ for one flow condition, picking the OpenFOAM solver
-    from the condition's Mach number and solver_settings.mach_ceiling. Returns the
-    SolverSelection actually used, so callers can surface its warnings."""
-    (run_dir / "0").mkdir(parents=True, exist_ok=True)
+    """Write initial fields, fluid properties, and solver dictionaries for one condition."""
+    field_dir = run_dir / field_dir_name
+    field_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "constant").mkdir(parents=True, exist_ok=True)
     (run_dir / "system").mkdir(parents=True, exist_ok=True)
-
-    shutil.copytree(mesh_dir / "constant" / "polyMesh", run_dir / "constant" / "polyMesh", dirs_exist_ok=True)
-    shutil.copytree(mesh_dir / "constant" / "triSurface", run_dir / "constant" / "triSurface", dirs_exist_ok=True)
 
     selection = select_solver(condition.mach(), solver_settings.mach_ceiling)
 
@@ -158,13 +170,20 @@ def write_run_case(
         templates.turbulence_properties(solver_settings.turbulence_model)
     )
 
-    write_interval = max(solver_settings.max_iterations // 5, 1)
+    if selection.steady:
+        end_time: float = float(solver_settings.max_iterations)
+        write_interval: float = float(max(solver_settings.max_iterations // 5, 1))
+    else:
+        flow_speed = max(float(condition.velocity), 1e-6)
+        body_length = max(float(reference_length), 1e-6)
+        end_time = float(solver_settings.flow_through_times) * body_length / flow_speed
+        write_interval = end_time / 10.0
 
     if selection.regime == INCOMPRESSIBLE:
         (run_dir / "constant" / "transportProperties").write_text(templates.transport_properties(kinematic_viscosity))
         (run_dir / "system" / "controlDict").write_text(
             templates.control_dict(
-                selection.application, solver_settings.max_iterations, write_interval,
+                selection.application, end_time, write_interval,
                 forces_patches=wall_patches, rho_inf=condition.density, cofr=moment_ref, compressible=False,
             )
         )
@@ -172,15 +191,15 @@ def write_run_case(
         (run_dir / "system" / "fvSolution").write_text(
             templates.fv_solution_incompressible(solver_settings.convergence_residual)
         )
-        (run_dir / "0" / "U").write_text(templates.u_field(velocity, wall_patches, symmetry_planes))
-        (run_dir / "0" / "p").write_text(templates.p_field(wall_patches, symmetry_planes))
+        (field_dir / "U").write_text(templates.u_field(velocity, wall_patches, symmetry_planes))
+        (field_dir / "p").write_text(templates.p_field(wall_patches, symmetry_planes))
     else:
         (run_dir / "constant" / "thermophysicalProperties").write_text(templates.thermophysical_properties())
         pressure = compute_static_pressure(condition.density, condition.temperature)
         if selection.regime == SUPERSONIC:
             (run_dir / "system" / "controlDict").write_text(
                 templates.control_dict(
-                    selection.application, solver_settings.max_iterations, write_interval,
+                    selection.application, end_time, write_interval,
                     forces_patches=wall_patches, cofr=moment_ref, compressible=True, transient=True,
                 )
             )
@@ -189,7 +208,7 @@ def write_run_case(
         else:
             (run_dir / "system" / "controlDict").write_text(
                 templates.control_dict(
-                    selection.application, solver_settings.max_iterations, write_interval,
+                    selection.application, end_time, write_interval,
                     forces_patches=wall_patches, cofr=moment_ref, compressible=True, transient=not selection.steady,
                 )
             )
@@ -197,9 +216,13 @@ def write_run_case(
             (run_dir / "system" / "fvSolution").write_text(
                 templates.fv_solution_compressible(solver_settings.convergence_residual, selection.steady)
             )
-        (run_dir / "0" / "U").write_text(templates.u_field(velocity, wall_patches, symmetry_planes))
-        (run_dir / "0" / "p").write_text(templates.p_field_compressible(pressure, wall_patches, symmetry_planes))
-        (run_dir / "0" / "T").write_text(
+        (field_dir / "U").write_text(templates.u_field(velocity, wall_patches, symmetry_planes))
+        (field_dir / "p").write_text(
+            templates.p_field_compressible(
+                pressure, wall_patches, symmetry_planes, supersonic=(selection.regime == SUPERSONIC),
+            )
+        )
+        (field_dir / "T").write_text(
             templates.t_field(
                 condition.temperature, wall_patches, condition.adiabatic_wall, condition.wall_temperature,
                 symmetry_planes,
@@ -210,5 +233,36 @@ def write_run_case(
             templates.decompose_par_dict(solver_settings.n_processors)
         )
 
-    _write_turbulence_fields(run_dir, solver_settings, wall_patches, k0, omega0, nu_tilda0, symmetry_planes)
+    _write_turbulence_fields(
+        run_dir,
+        solver_settings,
+        wall_patches,
+        k0,
+        omega0,
+        nu_tilda0,
+        symmetry_planes,
+        field_dir_name=field_dir_name,
+        compressible=(selection.regime != INCOMPRESSIBLE),
+    )
     return selection
+
+
+def write_run_case(
+    run_dir: Path,
+    mesh_dir: Path,
+    condition: FlowCondition,
+    solver_settings: SolverSettings,
+    moment_ref: np.ndarray,
+    ground_plane: GroundPlane | None,
+    reference_length: float,
+    symmetry_planes: tuple[SymmetryPlane, ...] = (),
+) -> SolverSelection:
+    """Writes 0/, constant/, system/ for one flow condition, copying polyMesh from mesh_dir."""
+    shutil.copytree(mesh_dir / "constant" / "polyMesh", run_dir / "constant" / "polyMesh", dirs_exist_ok=True)
+    time_zero_polymesh = mesh_dir / "0" / "polyMesh"
+    if time_zero_polymesh.is_dir():
+        shutil.copytree(time_zero_polymesh, run_dir / "constant" / "polyMesh", dirs_exist_ok=True)
+    shutil.copytree(mesh_dir / "constant" / "triSurface", run_dir / "constant" / "triSurface", dirs_exist_ok=True)
+    return write_solver_files(
+        run_dir, condition, solver_settings, moment_ref, ground_plane, reference_length, symmetry_planes, field_dir_name="0"
+    )

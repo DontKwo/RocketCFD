@@ -41,7 +41,7 @@ class WslExecutionBackend:
         detected = runner.find_openfoam_bashrc(self.settings)
         if detected is None:
             raise RuntimeError(
-                "Could not find an OpenFOAM etc/bashrc in WSL. Set the path manually in the WSL / OpenFOAM settings box."
+                "Could not find an OpenFOAM etc/bashrc in WSL. Set the path manually in the Runner settings section."
             )
         on_log(f"Using auto-detected OpenFOAM bashrc: {detected}")
         self.settings = replace(self.settings, openfoam_bashrc=detected)
@@ -70,7 +70,7 @@ class NativeLinuxExecutionBackend:
         detected = runner.find_openfoam_bashrc_native()
         if detected is None:
             raise RuntimeError(
-                "Could not find an OpenFOAM etc/bashrc on this host. Set the path manually in the settings box."
+                "Could not find an OpenFOAM etc/bashrc on this host. Set the path manually in the Runner settings section."
             )
         on_log(f"Using auto-detected OpenFOAM bashrc: {detected}")
         self.settings = replace(self.settings, openfoam_bashrc=detected)

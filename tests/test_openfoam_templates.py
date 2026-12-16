@@ -166,6 +166,7 @@ def test_control_dict_transient_adds_courant_control() -> None:
     text = templates.control_dict("rhoPimpleFoam", 1.0, 0.1, transient=True, max_courant=0.8)
     assert "adjustTimeStep  yes;" in text
     assert "maxCo           0.8;" in text
+    assert "writeControl    adjustableRunTime;" in text
 
 
 def test_thermophysical_properties_has_perfect_gas_block() -> None:
@@ -209,3 +210,68 @@ def test_snappy_hex_mesh_dict_feature_refinement_adds_named_region_levels() -> N
     )
     assert "fin { level (4 6); }" in text
     assert "nosecone { level (3 5); }" in text
+
+
+def test_compressible_and_rho_central_dictionaries_contain_required_entries() -> None:
+    """Verify fvSchemes, fvSolution for rhoCentralFoam and PIMPLE Final entries."""
+    rc_schemes = templates.fv_schemes_rho_central()
+    for token in (
+        "fluxScheme      Kurganov;",
+        "ddtSchemes",
+        "gradSchemes",
+        "div(tauMC)          Gauss linear;",
+        "div(phi,k)          Gauss upwind;",
+        "reconstruct(rho)    vanLeer;",
+        "reconstruct(U)      vanLeerV;",
+        "reconstruct(T)      vanLeer;",
+        "wallDist",
+    ):
+        assert token in rc_schemes
+
+    rc_solution = templates.fv_solution_rho_central()
+    for token in (
+        '"(rho|rhoU|rhoE)"',
+        "solver          diagonal;",
+        "U",
+        "nSweeps         2;",
+        "e",
+        '"(k|omega|nuTilda)"',
+    ):
+        assert token in rc_solution
+
+    pimple_sol = templates.fv_solution_compressible(1e-4, steady=False)
+    assert '"(p|rho)Final"' in pimple_sol
+    assert '"(U|e|k|omega|nuTilda)Final"' in pimple_sol
+    assert "relTol          0;" in pimple_sol
+
+
+def test_snappy_hex_mesh_dict_with_body_bounds_adds_refinement_box() -> None:
+    text = templates.snappy_hex_mesh_dict(
+        MeshSettings(), (0.0, 0.0, 0.0), body_bounds=(0.0, 2.0, -0.1, 0.1, -0.1, 0.1), background_cell_size=0.5
+    )
+    assert "body_box" in text
+    assert "type searchableBox;" in text
+    assert "mode    inside;" in text
+    assert "levels  ((1E15 " in text
+    assert "minMedialAxisAngle" in text
+
+
+def test_fv_solution_incompressible_uses_gamg_and_pressure_relaxation() -> None:
+    text = templates.fv_solution_incompressible(1e-4)
+    assert "solver          GAMG;" in text
+    assert "scaleCorrection no;" in text
+    assert "directSolveCoarsest true;" in text
+    assert "pRefCell        0;" in text
+    assert "consistent" not in text
+    assert "p               0.2;" in text
+
+
+def test_fv_solution_compressible_pimple_uses_dict_residual_control() -> None:
+    text = templates.fv_solution_compressible(1e-4, steady=False)
+    schemes = templates.fv_schemes_compressible(steady=False)
+    assert "PIMPLE" in text
+    assert "tolerance       0.0001;" in text
+    assert "p               0.0001;" not in text
+    assert "div(phiv,p)" in schemes
+    assert "div(phid,p)" in schemes
+

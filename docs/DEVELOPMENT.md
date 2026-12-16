@@ -10,6 +10,26 @@ Install **Python 3.13+** via [uv](UV_INSTALLATION.md). Sync runtime and test/bui
 uv sync --dev
 ```
 
+Install optional GPL mesh repair (`pymeshfix` and `pyvista`) with:
+
+```bash
+uv sync --dev --extra repair
+```
+
+Set `ROCKETCFD_DATA_DIR` to move exports and other app data out of the home folder.
+
+To run the container E2E test locally against Docker:
+
+```bash
+ROCKETCFD_E2E_DOCKER=1 uv run python -m pytest -q -s tests/test_openfoam_e2e.py
+```
+
+To refresh `tests/ui_evidence.json` using Playwright:
+
+```bash
+uv run --with playwright python scripts/record_ui_evidence.py
+```
+
 ### Windows
 
 ```powershell

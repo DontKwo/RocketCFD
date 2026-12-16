@@ -3,8 +3,10 @@ an OpenFOAM install to run them."""
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import numpy as np
+import pytest
 import trimesh
 
 from rocketcfd.flow import FlowCondition
@@ -55,6 +57,8 @@ def test_supersonic_case_writes_compressible_fields(tmp_path: Path) -> None:
     assert selection.application == "rhoCentralFoam"
     assert (run_dir / "constant" / "thermophysicalProperties").exists()
     assert (run_dir / "0" / "T").exists()
+    assert (run_dir / "0" / "alphat").exists()
+    assert "compressible::alphatJayatillekeWallFunction" in (run_dir / "0" / "alphat").read_text()
     assert (run_dir / "0" / "p").read_text().count("dimensions [1 -1 -2 0 0 0 0]") == 1
 
 
@@ -122,3 +126,52 @@ def test_write_mesh_case_applies_feature_refinement_levels(tmp_path: Path) -> No
     write_mesh_case(mesh_dir, panel_mesh, mesh_settings, ground_plane=None)
     snappy_text = (mesh_dir / "system" / "snappyHexMeshDict").read_text()
     assert "nosecone { level (5 6); }" in snappy_text
+
+
+def test_transient_and_steady_control_dict_end_time(tmp_path: Path) -> None:
+    """Use flow-through time for transient solvers and max_iterations for steady solvers."""
+    mesh_dir = _mesh_dir(tmp_path)
+
+    transient_dir = tmp_path / "run_transient"
+    supersonic_cond = FlowCondition(name="m2", velocity=680.0, alpha_deg=0.0, beta_deg=0.0)
+    write_run_case(
+        transient_dir,
+        mesh_dir,
+        supersonic_cond,
+        SolverSettings(flow_through_times=5.0, max_iterations=1000),
+        np.zeros(3),
+        None,
+        2.0,
+    )
+    transient_ctrl = (transient_dir / "system" / "controlDict").read_text()
+    end_match = re.search(r"endTime\s+([0-9eE.+_-]+);", transient_ctrl)
+    assert end_match is not None
+    assert float(end_match.group(1)) == pytest.approx(5.0 * 2.0 / 680.0, rel=0.01)
+
+    steady_dir = tmp_path / "run_steady"
+    subsonic_cond = FlowCondition(name="m01", velocity=30.0, alpha_deg=0.0, beta_deg=0.0)
+    write_run_case(
+        steady_dir,
+        mesh_dir,
+        subsonic_cond,
+        SolverSettings(max_iterations=350),
+        np.zeros(3),
+        None,
+        2.0,
+    )
+    steady_ctrl = (steady_dir / "system" / "controlDict").read_text()
+    steady_match = re.search(r"endTime\s+([0-9eE.+_-]+);", steady_ctrl)
+    assert steady_match is not None
+    assert float(steady_match.group(1)) == pytest.approx(350.0)
+
+
+def test_write_run_case_promotes_time_zero_polymesh_over_constant(tmp_path: Path) -> None:
+    mesh_dir = _mesh_dir(tmp_path)
+    (mesh_dir / "0" / "polyMesh").mkdir(parents=True, exist_ok=True)
+    (mesh_dir / "0" / "polyMesh" / "points").write_text("promoted_points")
+    (mesh_dir / "constant" / "polyMesh" / "boundary").write_text("base_boundary")
+    run_dir = tmp_path / "run_promoted"
+    condition = FlowCondition(name="m03", velocity=100.0, alpha_deg=0.0, beta_deg=0.0)
+    write_run_case(run_dir, mesh_dir, condition, SolverSettings(), np.zeros(3), None, 1.0)
+    assert (run_dir / "constant" / "polyMesh" / "points").read_text() == "promoted_points"
+    assert (run_dir / "constant" / "polyMesh" / "boundary").read_text() == "base_boundary"

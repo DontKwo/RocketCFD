@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import io
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import threading
@@ -15,7 +16,6 @@ from typing import Any
 import uuid
 
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -23,14 +23,18 @@ from rocketcfd.analytical import compare_cfd_to_analytical
 from rocketcfd.atmosphere import us_standard_atmosphere
 from rocketcfd.flow import FlowCondition
 from rocketcfd.geometry import PanelMesh
+from rocketcfd.gui import theme
 from rocketcfd.gui.openfoam_results import RESULT_HEADERS, format_case_table_rows
 from rocketcfd.openfoam.case_result import OpenFoamCaseResult, find_case_roots, import_case_results, run_openfoam_sweep
 from rocketcfd.openfoam.execution import ExecutionBackend, NativeLinuxExecutionBackend, NativeLinuxSettings, WslExecutionBackend, WslSettings
 from rocketcfd.openfoam.results_parser import parse_residual_history
 from rocketcfd.openfoam.runner import solve_log_filename, stream_process
+from rocketcfd.openfoam.safe_settings import validated_runner_setting
 from rocketcfd.openfoam.settings import SolverSettings, mesh_settings_for_preset
 from rocketcfd.sweep import SweepAxis, build_conditions, parse_values
 from rocketcfd.validation.runner import default_validation_suite, full_canonical_validation_suite, run_validation_suite
+
+matplotlib.use("Agg")
 
 
 @dataclass
@@ -65,13 +69,28 @@ class DockerExecutionBackend:
 
     def run(self, commands: list[str], case_dir: Path, on_log: Callable[[str], None]) -> None:
         mount_dir = str(case_dir.resolve())
+        q_bashrc = shlex.quote(self.settings.openfoam_bashrc)
         for command in commands:
             inner = (
                 f"set -o pipefail; "
-                f"if [ -f '{self.settings.openfoam_bashrc}' ]; then source '{self.settings.openfoam_bashrc}'; fi; "
+                f"if [ -f {q_bashrc} ]; then source {q_bashrc}; fi; "
                 f"cd /case && {command}"
             )
-            docker_cmd = ["docker", "run", "--rm", "-v", f"{mount_dir}:/case", self.settings.image, "bash", "-lc", inner]
+            docker_cmd = [
+                "docker",
+                "run",
+                "--rm",
+                "-e",
+                "OMPI_ALLOW_RUN_AS_ROOT=1",
+                "-e",
+                "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1",
+                "-v",
+                f"{mount_dir}:/case",
+                self.settings.image,
+                "bash",
+                "-lc",
+                inner,
+            ]
             stream_process(docker_cmd, on_log, command)
 
 
@@ -79,12 +98,18 @@ def select_execution_backend(backend_name: str, payload: dict[str, Any]) -> Exec
     """Build WSL2, Native Linux, or Docker OpenFOAM execution backend from UI settings."""
     mode = backend_name.strip().lower()
     raw_root = str(payload.get("case_root", "")).strip()
+    if raw_root:
+        validated_runner_setting("case_root", raw_root)
     case_root = Path(raw_root).expanduser() if raw_root else Path.home() / "rocketcfd-openfoam-cases"
     bashrc = str(payload.get("openfoam_bashrc", "")).strip()
+    if bashrc:
+        validated_runner_setting("openfoam_bashrc", bashrc)
     if mode == "wsl":
         if os.name != "nt":
             raise RuntimeError("WSL2 backend is only available on Windows hosts.")
         distro = str(payload.get("wsl_distro", "")).strip()
+        if distro:
+            validated_runner_setting("wsl_distro", distro)
         return WslExecutionBackend(WslSettings(distro=distro, openfoam_bashrc=bashrc, case_root=case_root))
     if mode == "native_linux":
         if os.name == "nt":
@@ -92,7 +117,8 @@ def select_execution_backend(backend_name: str, payload: dict[str, Any]) -> Exec
         return NativeLinuxExecutionBackend(NativeLinuxSettings(openfoam_bashrc=bashrc, case_root=case_root))
     if mode == "docker":
         image = str(payload.get("docker_image", "microfluidica/openfoam:2412")).strip() or "microfluidica/openfoam:2412"
-        return DockerExecutionBackend(DockerSettings(image=image, case_root=case_root))
+        validated_runner_setting("docker_image", image)
+        return DockerExecutionBackend(DockerSettings(image=image, openfoam_bashrc=bashrc or DockerSettings.openfoam_bashrc, case_root=case_root))
     raise ValueError(f"Unsupported execution backend '{backend_name}'.")
 
 
@@ -106,26 +132,31 @@ def _encode_results_csv(cases: list[OpenFoamCaseResult]) -> str:
     return buf.getvalue()
 
 
-def _render_residuals_plot(residuals: dict[str, tuple[np.ndarray, np.ndarray]]) -> str:
+def _render_residuals_plot(
+    residuals: dict[str, tuple[np.ndarray, np.ndarray]],
+    title: str = "OpenFOAM Residual Convergence History",
+    theme_name: str = "dark",
+) -> str:
     """Render semilog residual convergence chart as a PNG base64 data URI."""
     if not residuals:
         return ""
-    fig, axis_res = plt.subplots(figsize=(9.5, 3.8), facecolor="#0f172a")
-    axis_res.set_facecolor("#0f172a")
-    axis_res.tick_params(colors="#cbd5e1", labelsize=9)
+    palette = theme.get_chart_palette(theme_name)
+    fig, axis_res = plt.subplots(figsize=(9.5, 3.8), facecolor=palette["figure"])
+    axis_res.set_facecolor(palette["axes"])
+    axis_res.tick_params(colors=palette["tick"], labelsize=9)
     for spine in axis_res.spines.values():
-        spine.set_color("#334155")
+        spine.set_color(palette["spine"])
     for field_name, (times, vals) in sorted(residuals.items()):
         positive = vals[vals > 0.0]
         if len(positive) == 0:
             continue
         valid_mask = vals > 0.0
         axis_res.semilogy(times[valid_mask], vals[valid_mask], linewidth=1.6, label=field_name)
-    axis_res.set_title("OpenFOAM Residual Convergence History", color="#f8fafc", fontsize=11, pad=8)
-    axis_res.set_xlabel("Iteration / Time", color="#94a3b8", fontsize=9)
-    axis_res.set_ylabel("Initial Residual (log scale)", color="#94a3b8", fontsize=9)
-    axis_res.grid(True, which="both", color="#1e293b", linestyle="--", linewidth=0.7)
-    axis_res.legend(loc="upper right", fontsize=8, facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc")
+    axis_res.set_title(title, color=palette["text"], fontsize=11, pad=8)
+    axis_res.set_xlabel("Iteration / Time", color=palette["muted"], fontsize=9)
+    axis_res.set_ylabel("Initial Residual (log scale)", color=palette["muted"], fontsize=9)
+    axis_res.grid(True, which="both", color=palette["grid"], linestyle="--", linewidth=0.7)
+    axis_res.legend(loc="upper right", fontsize=8, facecolor=palette["grid"], edgecolor=palette["spine"], labelcolor=palette["text"])
     fig.tight_layout(pad=1.2)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=fig.get_facecolor())
@@ -133,7 +164,9 @@ def _render_residuals_plot(residuals: dict[str, tuple[np.ndarray, np.ndarray]]) 
     return f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
 
 
-def _latest_residuals_from_dirs(run_dirs: list[Path]) -> tuple[dict[str, tuple[np.ndarray, np.ndarray]], str]:
+def _latest_residuals_from_dirs(
+    run_dirs: list[Path], theme_name: str = "dark"
+) -> tuple[dict[str, tuple[np.ndarray, np.ndarray]], str]:
     """Read solver log residual curves from the most recent solved directory."""
     for run_dir in reversed(run_dirs):
         for log_file in sorted(run_dir.glob("log.*")):
@@ -141,7 +174,7 @@ def _latest_residuals_from_dirs(run_dirs: list[Path]) -> tuple[dict[str, tuple[n
                 continue
             hist = parse_residual_history(log_file)
             if hist:
-                return hist, _render_residuals_plot(hist)
+                return hist, _render_residuals_plot(hist, theme_name=theme_name)
     return {}, ""
 
 
@@ -181,7 +214,8 @@ class JobManager:
             mesh_cfg = mesh_settings_for_preset(str(payload.get("mesh_preset", "Medium")))
             turb_model = str(payload.get("turbulence_model", "kOmegaSST"))
             n_procs = max(1, int(payload.get("cores", 4)))
-            max_iters = max(50, int(payload.get("max_iterations", 500)))
+            max_iters = max(10, int(payload.get("max_iterations", SolverSettings().max_iterations)))
+            theme_name = str(payload.get("theme", "dark"))
             solver_cfg = SolverSettings(turbulence_model=turb_model, n_processors=n_procs, max_iterations=max_iters)
         except (ValueError, RuntimeError) as exc:
             return {"ok": False, "error": str(exc)}
@@ -233,7 +267,7 @@ class JobManager:
                     res_list.append(case_res)
                     self._jobs[job_id]["rows"] = _serialize_table_dicts(res_list)
                     self._jobs[job_id]["csv"] = _encode_results_csv(res_list)
-                    _hist, plot_uri = _latest_residuals_from_dirs(self._jobs[job_id]["runDirs"])
+                    _hist, plot_uri = _latest_residuals_from_dirs(self._jobs[job_id]["runDirs"], theme_name=theme_name)
                     if plot_uri:
                         self._jobs[job_id]["residualsPlot"] = plot_uri
 
@@ -259,7 +293,7 @@ class JobManager:
                     self._jobs[job_id]["rows"] = _serialize_table_dicts(cases)
                     self._jobs[job_id]["csv"] = _encode_results_csv(cases)
                     self._jobs[job_id]["analyticalComparison"] = compare_cfd_to_analytical(cases, payload)
-                    _hist, plot_uri = _latest_residuals_from_dirs(self._jobs[job_id]["runDirs"])
+                    _hist, plot_uri = _latest_residuals_from_dirs(self._jobs[job_id]["runDirs"], theme_name=theme_name)
                     if plot_uri:
                         self._jobs[job_id]["residualsPlot"] = plot_uri
                     self._jobs[job_id]["message"] = f"Completed {len(cases)} OpenFOAM case(s)."
@@ -383,6 +417,7 @@ class JobManager:
 def import_existing_results_payload(
     directory_str: str,
     geometry_params: dict[str, Any] | None = None,
+    theme_name: str = "dark",
 ) -> dict[str, Any]:
     """Import completed OpenFOAM case results, residuals, analytical comparison, and CSV."""
     raw_dir = directory_str.strip()
@@ -403,7 +438,7 @@ def import_existing_results_payload(
         all_cases.extend(cases)
         run_dirs.extend(case.case_dir for case in cases)
 
-    _hist, plot_uri = _latest_residuals_from_dirs(run_dirs)
+    _hist, plot_uri = _latest_residuals_from_dirs(run_dirs, theme_name=theme_name)
     return {
         "ok": True,
         "message": f"Imported {len(all_cases)} solved OpenFOAM case(s) from {target_path}.",

@@ -4,49 +4,75 @@
 
 # RocketCFD
 
-**Interactive 3D rocket aerodynamics, OpenFOAM case generation, and live solver automation.**
+**Turn a rocket shape into a ready-to-run OpenFOAM case.**
 
-RocketCFD Studio lets engineers assemble parametric rockets or import STL/OBJ/STEP geometry, inspect Modified-Newtonian $C_p$ pressure shading in a 3D WebGL viewport, map flight conditions across OpenFOAM regimes, and run local or HPC sweeps.
+[![Release](https://img.shields.io/github/v/release/DontKwo/RocketCFD?style=flat-square)](https://github.com/DontKwo/RocketCFD/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/DontKwo/RocketCFD/ci.yml?branch=main&style=flat-square)](https://github.com/DontKwo/RocketCFD/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/DontKwo/RocketCFD?style=flat-square)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational?style=flat-square)
+
+A first CFD run on a rocket usually stalls on setup: which solver fits the Mach number, how fine the mesh must be at the wall, and a dozen OpenFOAM files to write by hand. RocketCFD builds all of that from a few dimensions or an STL file, on your own computer, and shows a quick analytical drag and stability estimate beside it. Geometry, solver choice, charts and case export work with nothing else installed. Running the solver needs [OpenFOAM v2412](docs/OPENFOAM_INSTALLATION.md).
 
 ---
 
 ## Download
 
-| Platform | Download | Setup Guide |
+| Platform | Download | How to Install |
 | :--- | :--- | :--- |
-| Windows (64-bit) | [RocketCFD-Windows.exe](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Windows.exe) | [Windows Guide](docs/INSTALLATION.md#windows) &bull; [OpenFOAM WSL2](docs/OPENFOAM_INSTALLATION.md#windows) |
-| macOS (Apple Silicon) | [RocketCFD-macOS.zip](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-macOS.zip) | [macOS Guide](docs/INSTALLATION.md#macos) &bull; [OpenFOAM macOS](docs/OPENFOAM_INSTALLATION.md#macos) |
-| Linux (x86_64) | [RocketCFD-Linux.tar.gz](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Linux.tar.gz) | [Linux Guide](docs/INSTALLATION.md#linux) &bull; [OpenFOAM Linux](docs/OPENFOAM_INSTALLATION.md#linux) |
+| **Windows** | [RocketCFD-Windows.exe](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Windows.exe) | [Windows Install Steps](docs/INSTALLATION.md#windows) |
+| **macOS** | [RocketCFD-macOS.zip](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-macOS.zip) | [macOS Install Steps](docs/INSTALLATION.md#macos) |
+| **Linux** | [RocketCFD-Linux.tar.gz](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Linux.tar.gz) | [Linux Install Steps](docs/INSTALLATION.md#linux) |
+
+Browse release notes on [All Releases](https://github.com/DontKwo/RocketCFD/releases/latest).
 
 ---
 
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/01_main.png" alt="RocketCFD Studio Interactive 3D Cp Mesh Viewport" width="760" />
+  <img src="assets/screenshots/01_main.png" alt="RocketCFD main window with a 3D rocket coloured by pressure coefficient" width="760" />
 </p>
-
 <p align="center">
-  <img src="assets/screenshots/02_solver.png" alt="RocketCFD Solver Regime Envelope" width="760" />
+  <img src="assets/screenshots/02_solver.png" alt="Solver regime chart showing which OpenFOAM solver is chosen at each Mach number" width="760" />
 </p>
 
 ---
 
 ## How to Use
 
-1. Download the executable for your operating system from the [Download](#download) table above and follow the [Desktop Installation Guide](docs/INSTALLATION.md).
-2. *(Optional)* Follow the [OpenFOAM Installation Guide](docs/OPENFOAM_INSTALLATION.md) if you plan to run full live 3D CFD solves locally, in WSL2, or in Docker.
-3. Build a parametric rocket or import an STL, OBJ, or STEP model with unit conversion, scaling, and rotation transforms in the **3D Viewport**.
-4. Evaluate Mach regimes and $y^+$ mesh presets, export complete OpenFOAM cases, launch async sweeps under **Run Sweep**, inspect CSV residuals, or generate **TACC SLURM** scripts.
+1. Enter nose, body and fin dimensions, or import an STL, OBJ or PLY file.
+2. Set altitude, speed and angle of attack. The app picks the solver and sizes the mesh.
+3. Click **Export Case** to get a folder and zip with every OpenFOAM file and a run script.
+4. Run it on your own OpenFOAM install or cluster, or start a sweep from the app through WSL2, Linux or Docker.
 
 ---
 
 ## Key Features
 
-- **3D WebGL Viewport & CAD Import**: Assemble parametric rockets or import STL/OBJ/STEP files with unit scaling, axis rotation, and live Modified-Newtonian $C_p$ shading.
-- **Automated Mach Regime Classification**: Maps altitude, airspeed, and 1976 US Standard Atmosphere properties to `simpleFoam`, `rhoSimpleFoam`, `rhoPimpleFoam`, or `rhoCentralFoam`.
-- **Boundary Layer & Mesh Presets**: Sizes `snappyHexMesh` background grids, refinement levels, and target $y^+$ first-layer thickness from flat-plate theory and Sutherland's law.
-- **Live OpenFOAM Sweeps & TACC SLURM**: Runs asynchronous sweeps across WSL2, Native Linux, or Docker with live residual curves, CSV exports, validation benchmarks, and cluster scripts.
+- Rocket builder with a live 3D view, plus import of your own surface mesh.
+- Solver chosen by Mach number, with the first mesh layer sized for the wall resolution you pick.
+- One-click export of a complete OpenFOAM v2412 case with run and clean scripts.
+- Quick drag and centre of pressure estimate (Barrowman and DATCOM style) next to every result.
+- Honest status: each solver setup is marked as proven by an automated real run or Experimental. See [Validation Status](docs/VALIDATION.md).
+
+---
+
+## How It Compares
+
+| | RocketCFD | OpenRocket | RASAero II | SimScale |
+| :--- | :--- | :--- | :--- | :--- |
+| Method | Analytical estimate plus OpenFOAM CFD cases | Analytical plus flight simulation | Analytical plus flight simulation | Cloud CFD |
+| Runs on | Your computer | Your computer | Your computer | Vendor cloud, account needed |
+| Source code | Open (MIT) | Open | Closed, free download | Closed |
+| Flight simulation | No | Yes | Yes | No |
+| Writes OpenFOAM cases | Yes | No | No | No |
+
+Checked against each project's own documentation on 2026-12-15.
+
+---
+
+## Roadmap
+
+- Prove the compressible solver setups in the automated container run ([#5](https://github.com/DontKwo/RocketCFD/issues/5))
+- Validate the subsonic drag estimate against a published wind tunnel case ([#7](https://github.com/DontKwo/RocketCFD/issues/7))
+- Import OpenRocket designs ([#9](https://github.com/DontKwo/RocketCFD/issues/9))
 
 ---
 
@@ -55,22 +81,33 @@ RocketCFD Studio lets engineers assemble parametric rockets or import STL/OBJ/ST
 ### User Documentation
 - [User Guide](docs/USER_GUIDE.md)
 - [Desktop Installation Guide](docs/INSTALLATION.md)
-- [OpenFOAM Installation Guide](docs/OPENFOAM_INSTALLATION.md)
+- [OpenFOAM Installation](docs/OPENFOAM_INSTALLATION.md)
 - [Frequently Asked Questions](docs/FAQ.md)
 
 ### Developer Documentation
 - [Developer Guide](docs/DEVELOPMENT.md)
-- [uv Installation Guide](docs/UV_INSTALLATION.md)
+- [Developer uv Installation](docs/UV_INSTALLATION.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 
-### Theory, Validation & AI Documentation
-- [Theoretical Background](docs/THEORY.md)
-- [Validation Traceability](docs/VALIDATION.md)
-- [AI Agent Reference](AGENTS.md)
+### AI & Technical Documentation
+- [AI Agent Rules](AGENTS.md)
+- [Theory](docs/THEORY.md)
+- [Validation Status](docs/VALIDATION.md)
 
 ### Legal & Security Policies
 - [Security Policy](SECURITY.md)
 - [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 - [MIT License](LICENSE)
+
+### Related Project
+- [RocketSizer](https://github.com/DontKwo/RocketSizer): size a launch vehicle before you shape it.
+
+---
+
+## Acknowledgement
+
+Free and open source. If you use this code in a project, or build on a modified version, a credit to [DontKwo on GitHub](https://github.com/DontKwo) is much appreciated.
 
 ---
 

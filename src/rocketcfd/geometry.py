@@ -1,18 +1,40 @@
 """3D model loading (mesh and CAD formats), watertight repair, and panel-mesh extraction."""
 from __future__ import annotations
 
+import importlib
 import importlib.util
 from dataclasses import dataclass, field
 from pathlib import Path
+import sys
+from typing import Any
 
 import numpy as np
-import pymeshfix
 import trimesh
 
 MESH_EXTENSIONS = {".stl", ".obj", ".ply"}
 BREP_EXTENSIONS = {".step", ".stp", ".iges", ".igs"}
 
-CAD_INSTALL_HINT = "STEP/IGES support requires the optional CAD backend. Install it with: pip install -e .[cad]"
+CAD_INSTALL_HINT = "STEP and IGES import needs a source install with the CAD extra (uv sync --extra cad). Release binaries read STL, OBJ and PLY."
+OPTIONAL_REPAIR_HINT = (
+    "Mesh has holes the built-in repair could not close. Install the optional repair extra "
+    "(uv sync --extra repair) or repair the file in a CAD tool."
+)
+
+
+def _load_pymeshfix() -> Any:
+    """Import optional pymeshfix repair module only when installed."""
+    if "pymeshfix" in sys.modules:
+        return sys.modules["pymeshfix"]
+    try:
+        spec = importlib.util.find_spec("pymeshfix")
+    except (ImportError, ValueError):
+        return None
+    if spec is None:
+        return None
+    return importlib.import_module("pymeshfix")
+
+
+pymeshfix: Any = _load_pymeshfix()
 MANUAL_REPAIR_HINT = (
     "Automatic repair could not make this mesh watertight. Fix it manually in a mesh/CAD "
     "tool (fill holes, remove duplicate/degenerate faces, unify normals) and reload it."
@@ -182,6 +204,9 @@ def ensure_watertight(mesh: trimesh.Trimesh) -> tuple[trimesh.Trimesh, RepairRep
     repairs.append("fill_holes")
     if repaired.is_watertight:
         return repaired, RepairReport(False, True, "trimesh_fill_holes", repairs)
+
+    if pymeshfix is None:
+        raise GeometryNotWatertightError(OPTIONAL_REPAIR_HINT)
 
     fixed_vertices, fixed_faces = _pymeshfix_repair(mesh.vertices, mesh.faces)
     repaired = trimesh.Trimesh(vertices=fixed_vertices, faces=fixed_faces, process=True)

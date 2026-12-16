@@ -1,5 +1,7 @@
 # OpenFOAM Installation Guide
 
+RocketCFD targets ESI OpenFOAM v2412 from openfoam.com only.
+
 RocketCFD's geometry builder, 1976 Standard Atmosphere calculator, Mach regime selector, and OpenFOAM dictionary exporter work standalone out of the box. Install **OpenFOAM (v2412 recommended)** separately when you want RocketCFD to run live CFD meshes (`blockMesh`, `snappyHexMesh`) and solver sweeps on your machine.
 
 ## Platform Installation Instructions

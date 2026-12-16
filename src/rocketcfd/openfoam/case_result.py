@@ -241,6 +241,14 @@ def _check_mesh_quality(
             "Mesh quality gate failed:\n" + "\n".join(result.reasons)
             + "\nRefine the mesh settings, or disable the quality gate in advanced mesh settings to solve anyway."
         )
+    boundary_path = mesh_dir / "constant" / "polyMesh" / "boundary"
+    if boundary_path.is_file():
+        boundary_text = boundary_path.read_text(encoding="utf-8", errors="ignore")
+        if not re.search(r"(?m)^\s*body\b", boundary_text):
+            raise MeshQualityFailedError(
+                "Mesh generation produced no 'body' surface patch in constant/polyMesh/boundary; "
+                "increase mesh resolution around the geometry."
+            )
 
 
 def ensure_mesh(
@@ -254,7 +262,7 @@ def ensure_mesh(
     reference_condition: FlowCondition | None = None,
     use_cache: bool = True,
 ) -> tuple[Path, str]:
-    """Builds (or reuses a cached) mesh-only OpenFOAM case: blockMesh/surfaceFeatures/
+    """Builds (or reuses a cached) mesh-only OpenFOAM case: blockMesh/surfaceFeatureExtract/
     snappyHexMesh plus the quality gate. Shared by run_openfoam_sweep (before solving)
     and the GUI's standalone "preview the actual mesh" action, so both paths always use
     the same cache key and quality gate. Returns (mesh_dir, mesh_hash); the hash is
@@ -279,7 +287,7 @@ def ensure_mesh(
     case_builder.write_mesh_case(
         mesh_dir, panel_mesh, mesh_settings, ground_plane, symmetry_planes, max_mach, reference_condition,
     )
-    on_log("Meshing (blockMesh, surfaceFeatures, snappyHexMesh)...")
+    on_log("Meshing (blockMesh, surfaceFeatureExtract, snappyHexMesh)...")
     execution.run(mesh_commands(), mesh_dir, on_log)
     on_log("Checking mesh quality (checkMesh)...")
     _check_mesh_quality(mesh_dir, mesh_settings, execution, on_log)
