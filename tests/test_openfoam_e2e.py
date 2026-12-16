@@ -57,26 +57,35 @@ def _collect_e2e_artifacts(case_dir: Path, artifacts_dir: Path) -> None:
 
 
 def _run_failure_diagnostic(case_root: Path, execution: DockerExecutionBackend, artifacts_dir: Path) -> None:
-    """Probe failed run_dir with smoothSolver and potentialFoam inside Docker for diagnosis."""
+    """Probe failed run_dir and mesh_dir inside Docker to isolate mesh/solver discrepancy."""
     run_dirs = sorted(case_root.glob("run_*"))
-    if not run_dirs:
+    mesh_dir = case_root / "mesh"
+    if not run_dirs or not mesh_dir.is_dir():
         return
     run_dir = run_dirs[0]
     probe_script = (
-        f"source {execution.settings.openfoam_bashrc} && cd /case && "
-        "checkMesh -allGeometry -allTopology > log.diag_checkMesh 2>&1 || true; "
+        f"source {execution.settings.openfoam_bashrc} && "
+        "ls -la /mesh/constant/polyMesh /case/constant/polyMesh > /case/log.diag_diff 2>&1; "
+        "diff -rq /mesh/constant/polyMesh /case/constant/polyMesh >> /case/log.diag_diff 2>&1 || true; "
+        "head -n 30 /case/constant/polyMesh/points >> /case/log.diag_diff 2>&1 || true; "
+        "cd /mesh && checkMesh -allGeometry -allTopology > /case/log.diag_mesh_all 2>&1 || true; "
+        "cd /case && checkMesh > /case/log.diag_case_plain 2>&1 || true; "
         "foamDictionary system/controlDict -entry endTime -set 3 && "
-        "foamDictionary system/fvSolution -entry solvers.p.solver -set smoothSolver && "
-        "foamDictionary system/fvSolution -entry solvers.p.smoother -set symGaussSeidel && "
-        "simpleFoam > log.diag_smooth 2>&1 || true; "
         "foamDictionary system/fvSolution -entry solvers.Phi -set '{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-6; relTol 0.05; }' && "
-        "potentialFoam -writephi > log.diag_potential 2>&1 || true"
+        "potentialFoam -writephi > /case/log.diag_potential 2>&1 && "
+        "simpleFoam > /case/log.diag_after_pot 2>&1 || true"
     )
-    cmd = ["docker", "run", "--rm", "-v", f"{run_dir.resolve()}:/case", execution.settings.image, "bash", "-lc", probe_script]
+    cmd = [
+        "docker", "run", "--rm",
+        "-v", f"{mesh_dir.resolve()}:/mesh",
+        "-v", f"{run_dir.resolve()}:/case",
+        execution.settings.image,
+        "bash", "-lc", probe_script,
+    ]
     diag = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     parts = [f"returncode={diag.returncode}\n{diag.stdout}\n{diag.stderr}"]
-    for name in ("log.diag_checkMesh", "log.diag_smooth", "log.diag_potential"):
+    for name in ("log.diag_diff", "log.diag_mesh_all", "log.diag_case_plain", "log.diag_potential", "log.diag_after_pot"):
         p = run_dir / name
         if p.is_file():
             lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
