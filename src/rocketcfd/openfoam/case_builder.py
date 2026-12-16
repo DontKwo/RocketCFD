@@ -244,6 +244,9 @@ def write_run_case(
 ) -> SolverSelection:
     """Writes 0/, constant/, system/ for one flow condition, copying polyMesh from mesh_dir."""
     shutil.copytree(mesh_dir / "constant" / "polyMesh", run_dir / "constant" / "polyMesh", dirs_exist_ok=True)
+    time_zero_polymesh = mesh_dir / "0" / "polyMesh"
+    if time_zero_polymesh.is_dir():
+        shutil.copytree(time_zero_polymesh, run_dir / "constant" / "polyMesh", dirs_exist_ok=True)
     shutil.copytree(mesh_dir / "constant" / "triSurface", run_dir / "constant" / "triSurface", dirs_exist_ok=True)
     return write_solver_files(
         run_dir, condition, solver_settings, moment_ref, ground_plane, reference_length, symmetry_planes, field_dir_name="0"

@@ -67,6 +67,7 @@ def _run_failure_diagnostic(case_root: Path, execution: DockerExecutionBackend, 
         f"source {execution.settings.openfoam_bashrc} && "
         "{ "
         "echo '=== ls /mesh /case ==='; ls -la /mesh /case /case/0 /case/constant /case/system; "
+        "echo '=== ls -laR /mesh/0 ==='; ls -laR /mesh/0 2>&1 || true; "
         "echo '=== sha256sum ==='; sha256sum /mesh/constant/polyMesh/* /case/constant/polyMesh/*; "
         "echo '=== checkMesh /mesh ==='; (cd /mesh && checkMesh -allGeometry -allTopology | head -n 55); "
         "echo '=== checkMesh /case ==='; (cd /case && checkMesh | head -n 55); "

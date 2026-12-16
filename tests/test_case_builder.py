@@ -161,3 +161,15 @@ def test_transient_and_steady_control_dict_end_time(tmp_path: Path) -> None:
     steady_match = re.search(r"endTime\s+([0-9eE.+_-]+);", steady_ctrl)
     assert steady_match is not None
     assert float(steady_match.group(1)) == pytest.approx(350.0)
+
+
+def test_write_run_case_promotes_time_zero_polymesh_over_constant(tmp_path: Path) -> None:
+    mesh_dir = _mesh_dir(tmp_path)
+    (mesh_dir / "0" / "polyMesh").mkdir(parents=True, exist_ok=True)
+    (mesh_dir / "0" / "polyMesh" / "points").write_text("promoted_points")
+    (mesh_dir / "constant" / "polyMesh" / "boundary").write_text("base_boundary")
+    run_dir = tmp_path / "run_promoted"
+    condition = FlowCondition(name="m03", velocity=100.0, alpha_deg=0.0, beta_deg=0.0)
+    write_run_case(run_dir, mesh_dir, condition, SolverSettings(), np.zeros(3), None, 1.0)
+    assert (run_dir / "constant" / "polyMesh" / "points").read_text() == "promoted_points"
+    assert (run_dir / "constant" / "polyMesh" / "boundary").read_text() == "base_boundary"
