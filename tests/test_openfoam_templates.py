@@ -252,3 +252,4 @@ def test_snappy_hex_mesh_dict_with_body_bounds_adds_refinement_box() -> None:
     assert "type searchableBox;" in text
     assert "mode    inside;" in text
     assert "levels  ((1E15 " in text
+    assert "minMedialAxisAngle" in text
