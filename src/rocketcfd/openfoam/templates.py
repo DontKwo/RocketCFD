@@ -523,6 +523,7 @@ wallDist
 
 def fv_schemes_compressible(steady: bool) -> str:
     ddt = "steadyState" if steady else "Euler"
+    div_prefix = "bounded " if steady else ""
     return f"""{_header("dictionary", "fvSchemes")}
 ddtSchemes
 {{
@@ -538,13 +539,13 @@ gradSchemes
 divSchemes
 {{
     default                          none;
-    div(phi,U)                       bounded Gauss upwind;
-    div(phi,e)                       bounded Gauss upwind;
-    div(phi,K)                       bounded Gauss upwind;
-    div(phi,Ekp)                     bounded Gauss upwind;
-    div(phi,k)                       bounded Gauss upwind;
-    div(phi,omega)                   bounded Gauss upwind;
-    div(phi,nuTilda)                 bounded Gauss upwind;
+    div(phi,U)                       {div_prefix}Gauss upwind;
+    div(phi,e)                       {div_prefix}Gauss upwind;
+    div(phi,K)                       {div_prefix}Gauss upwind;
+    div(phi,Ekp)                     {div_prefix}Gauss upwind;
+    div(phi,k)                       {div_prefix}Gauss upwind;
+    div(phi,omega)                   {div_prefix}Gauss upwind;
+    div(phi,nuTilda)                 {div_prefix}Gauss upwind;
     div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
 }}
 
@@ -679,16 +680,25 @@ relaxationFactors
 
 def fv_solution_compressible(convergence_residual: float, steady: bool) -> str:
     algorithm = "SIMPLE" if steady else "PIMPLE"
+    if steady:
+        residual_entries = (
+            f"        p               {convergence_residual:.3g};\n"
+            f"        U               {convergence_residual:.3g};\n"
+            f"        e               {convergence_residual:.3g};\n"
+            f'        "(k|omega|nuTilda)" {convergence_residual:.3g};'
+        )
+    else:
+        sub = f"            tolerance       {convergence_residual:.3g};\n            relTol          0;"
+        residual_entries = "\n".join(
+            f"        {field}\n        {{\n{sub}\n        }}" for field in ("p", "U", "e", '"(k|omega|nuTilda)"')
+        )
     residual_block = f"""
     pRefCell        0;
     pRefValue       0;
 
     residualControl
     {{
-        p               {convergence_residual:.3g};
-        U               {convergence_residual:.3g};
-        e               {convergence_residual:.3g};
-        "(k|omega|nuTilda)" {convergence_residual:.3g};
+{residual_entries}
     }}"""
     pimple_extra = "" if steady else "\n    nOuterCorrectors 2;\n    nCorrectors      2;\n    nNonOrthogonalCorrectors 1;"
     final_entries = ""

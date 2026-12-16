@@ -265,3 +265,10 @@ def test_fv_solution_incompressible_uses_gamg_and_pressure_relaxation() -> None:
     assert "consistent" not in text
     assert "p               0.2;" in text
 
+
+def test_fv_solution_compressible_pimple_uses_dict_residual_control() -> None:
+    text = templates.fv_solution_compressible(1e-4, steady=False)
+    assert "PIMPLE" in text
+    assert "tolerance       0.0001;" in text
+    assert "p               0.0001;" not in text
+
