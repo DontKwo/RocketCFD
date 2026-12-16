@@ -483,13 +483,14 @@ ddtSchemes
 
 gradSchemes
 {{
-    default Gauss linear;
+    default cellLimited Gauss linear 1;
+    grad(U) cellLimited Gauss linear 1;
 }}
 
 divSchemes
 {{
     default                        none;
-    div(phi,U)                     bounded Gauss linearUpwind grad(U);
+    div(phi,U)                     bounded Gauss linearUpwindV grad(U);
     div(phi,k)                     bounded Gauss upwind;
     div(phi,omega)                 bounded Gauss upwind;
     div(phi,nuTilda)               bounded Gauss upwind;
@@ -498,7 +499,7 @@ divSchemes
 
 laplacianSchemes
 {{
-    default Gauss linear corrected;
+    default Gauss linear limited 0.5;
 }}
 
 interpolationSchemes
@@ -508,7 +509,7 @@ interpolationSchemes
 
 snGradSchemes
 {{
-    default corrected;
+    default limited 0.5;
 }}
 
 wallDist
@@ -621,8 +622,13 @@ solvers
 {{
     p
     {{
-        solver          PCG;
-        preconditioner  DIC;
+        solver          GAMG;
+        smoother        symGaussSeidel;
+        agglomerator    faceAreaPair;
+        mergeLevels     1;
+        nCellsInCoarsestLevel 50;
+        cacheAgglomeration true;
+        scaleCorrection no;
         tolerance       1e-6;
         relTol          0.05;
     }}
@@ -630,8 +636,8 @@ solvers
     "(U|k|omega|nuTilda)"
     {{
         solver          smoothSolver;
-        smoother        GaussSeidel;
-        tolerance       1e-8;
+        smoother        symGaussSeidel;
+        tolerance       1e-7;
         relTol          0.1;
     }}
 }}
@@ -654,14 +660,14 @@ relaxationFactors
 {{
     fields
     {{
-        p               0.3;
+        p               0.2;
     }}
     equations
     {{
-        U               0.7;
-        k               0.7;
-        omega           0.7;
-        nuTilda         0.7;
+        U               0.5;
+        k               0.5;
+        omega           0.5;
+        nuTilda         0.5;
     }}
 }}
 """

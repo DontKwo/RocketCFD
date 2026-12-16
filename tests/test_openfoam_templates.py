@@ -255,11 +255,11 @@ def test_snappy_hex_mesh_dict_with_body_bounds_adds_refinement_box() -> None:
     assert "minMedialAxisAngle" in text
 
 
-def test_fv_solution_incompressible_uses_pcg_dic_and_pressure_relaxation() -> None:
+def test_fv_solution_incompressible_uses_gamg_and_pressure_relaxation() -> None:
     text = templates.fv_solution_incompressible(1e-4)
-    assert "solver          PCG;" in text
-    assert "preconditioner  DIC;" in text
+    assert "solver          GAMG;" in text
+    assert "scaleCorrection no;" in text
     assert "pRefCell        0;" in text
     assert "consistent" not in text
-    assert "p               0.3;" in text
+    assert "p               0.2;" in text
 
