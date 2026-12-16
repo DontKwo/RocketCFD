@@ -241,6 +241,14 @@ def _check_mesh_quality(
             "Mesh quality gate failed:\n" + "\n".join(result.reasons)
             + "\nRefine the mesh settings, or disable the quality gate in advanced mesh settings to solve anyway."
         )
+    boundary_path = mesh_dir / "constant" / "polyMesh" / "boundary"
+    if boundary_path.is_file():
+        boundary_text = boundary_path.read_text(encoding="utf-8", errors="ignore")
+        if not re.search(r"(?m)^\s*body\b", boundary_text):
+            raise MeshQualityFailedError(
+                "Mesh generation produced no 'body' surface patch in constant/polyMesh/boundary; "
+                "increase mesh resolution around the geometry."
+            )
 
 
 def ensure_mesh(

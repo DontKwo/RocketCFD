@@ -1,6 +1,12 @@
 """checkMesh output parsing and the mesh-quality pass/fail gate."""
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from rocketcfd.openfoam.case_result import MeshQualityFailedError, _check_mesh_quality
 from rocketcfd.openfoam.mesh_quality import (
     evaluate_mesh_quality,
     get_boundary_layer_targets,
@@ -77,3 +83,16 @@ def test_get_boundary_layer_targets() -> None:
     modeled = get_boundary_layer_targets("kOmegaSST", wall_resolved=False)
     assert modeled.target_y_plus == 30.0
     assert not modeled.wall_resolved
+
+
+def test_check_mesh_quality_requires_body_patch_in_boundary(tmp_path: Path) -> None:
+    boundary = tmp_path / "constant" / "polyMesh" / "boundary"
+    boundary.parent.mkdir(parents=True)
+    boundary.write_text("1\n(\n    farField\n    {\n        type patch;\n        nFaces 100;\n        startFace 0;\n    }\n)\n", encoding="utf-8")
+
+    class _StubExec:
+        def run(self, _cmds: list[str], _cwd: Path, on_log: Any) -> None:
+            on_log("cells: 100\nMesh OK.\n")
+
+    with pytest.raises(MeshQualityFailedError, match="no 'body' surface patch"):
+        _check_mesh_quality(tmp_path, MeshSettings(), _StubExec(), lambda _msg: None)  # type: ignore[arg-type]

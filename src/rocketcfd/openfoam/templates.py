@@ -1,6 +1,7 @@
 """OpenFOAM dictionary/field-file text builders (pure strings, no disk I/O)."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 from rocketcfd.gas import R_AIR, SUTHERLAND_MU_REF, SUTHERLAND_S, SUTHERLAND_T_REF
@@ -239,17 +240,52 @@ def _layers_block(mesh_settings: MeshSettings, first_layer_thickness: float | No
     finalLayerThickness     {mesh_settings.final_layer_thickness_ratio};"""
 
 
+def _near_body_refinement(
+    body_bounds: Bounds | None, mesh_settings: MeshSettings, background_cell_size: float | None
+) -> tuple[str, str]:
+    """Return optional searchableBox geometry and refinementRegions entries wrapping body_bounds."""
+    if body_bounds is None:
+        return "", ""
+    xmin, xmax, ymin, ymax, zmin, zmax = body_bounds
+    length = max(xmax - xmin, 1e-6)
+    cross_span = max(ymax - ymin, zmax - zmin, 1e-6)
+    pad = min(0.25 * length, max(0.5 * cross_span, 0.15))
+    cell_sz = background_cell_size if (background_cell_size is not None and background_cell_size > 0.0) else (length / max(mesh_settings.background_cell_count, 1))
+    target_cell = min(max(cross_span / 10.0, 0.015), 0.03)
+    needed = math.ceil(math.log2(max(cell_sz / target_cell, 1.0)))
+    box_level = max(mesh_settings.surface_refinement_max, min(needed, 5))
+    geom_entry = (
+        "\n    body_box\n"
+        "    {\n"
+        "        type searchableBox;\n"
+        f"        min ({xmin - pad:.9g} {ymin - pad:.9g} {zmin - pad:.9g});\n"
+        f"        max ({xmax + pad:.9g} {ymax + pad:.9g} {zmax + pad:.9g});\n"
+        "    }"
+    )
+    region_entry = (
+        "\n        body_box\n"
+        "        {\n"
+        "            mode    inside;\n"
+        f"            levels  ((1E15 {box_level}));\n"
+        "        }"
+    )
+    return geom_entry, region_entry
+
+
 def snappy_hex_mesh_dict(
     mesh_settings: MeshSettings,
     location: tuple[float, float, float],
     first_layer_thickness: float | None = None,
     feature_refinement: dict[str, tuple[int, int]] | None = None,
+    body_bounds: Bounds | None = None,
+    background_cell_size: float | None = None,
 ) -> str:
     """first_layer_thickness, when given (from boundary_layer.first_layer_thickness), sizes
     the boundary layer to an absolute target-y+ thickness instead of a size relative to the
     local surface cell. feature_refinement maps a named surface region (see
     templates_geometry.assemble_rocket_labeled) to its own (min, max) refinement level,
     overriding the body-wide level for that region only."""
+    box_geom, box_region = _near_body_refinement(body_bounds, mesh_settings, background_cell_size)
     return f"""{_header("dictionary", "snappyHexMeshDict")}
 castellatedMesh true;
 snap            true;
@@ -262,7 +298,7 @@ geometry
         type triSurfaceMesh;
         name body;
         file "body.stl";
-    }}
+    }}{box_geom}
 }}
 
 castellatedMeshControls
@@ -288,7 +324,7 @@ castellatedMeshControls
 
     resolveFeatureAngle     30;
     refinementRegions
-    {{
+    {{{box_region}
     }}
 
     locationInMesh ({location[0]:.9g} {location[1]:.9g} {location[2]:.9g});

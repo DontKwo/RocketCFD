@@ -102,6 +102,28 @@ REGION_FIN = "fin"
 REGION_BOATTAIL = "boattail"
 
 
+def _append_aft_cap(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    """Close the open +X aft ring of a revolved shell with an outward (+X) planar disk."""
+    verts = np.asarray(mesh.vertices, dtype=np.float64)
+    faces = np.asarray(mesh.faces, dtype=np.int64)
+    max_x = float(verts[:, 0].max())
+    ring_indices = np.where(np.isclose(verts[:, 0], max_x, atol=1e-9))[0]
+    radii = np.hypot(verts[ring_indices, 1], verts[ring_indices, 2])
+    ring_indices = ring_indices[radii > 1e-9]
+    if len(ring_indices) < 3:
+        return mesh
+    angles = np.arctan2(verts[ring_indices, 2], verts[ring_indices, 1])
+    ordered = ring_indices[np.argsort(angles)]
+    center_idx = len(verts)
+    new_verts = np.vstack([verts, np.array([[max_x, 0.0, 0.0]], dtype=np.float64)])
+    cap_faces = np.array(
+        [[center_idx, int(ordered[i]), int(ordered[(i + 1) % len(ordered)])] for i in range(len(ordered))],
+        dtype=np.int64,
+    )
+    new_faces = np.vstack([faces, cap_faces])
+    return trimesh.Trimesh(vertices=new_verts, faces=new_faces, process=False)
+
+
 def _assemble_parts(
     nosecone_mesh: trimesh.Trimesh,
     body_tube_mesh: trimesh.Trimesh,
@@ -116,8 +138,10 @@ def _assemble_parts(
 
     body = body_tube_mesh.copy()
     body.apply_translation([nose_length, 0.0, 0.0])
-    parts.append((body, REGION_BODY_TUBE))
     body_length = float(body_tube_mesh.bounds[1][0])
+    if boattail_mesh is None:
+        body = _append_aft_cap(body)
+    parts.append((body, REGION_BODY_TUBE))
 
     if fins:
         fin_x = nose_length + body_length - float(fins[0].bounds[1][0])
@@ -132,6 +156,7 @@ def _assemble_parts(
     if boattail_mesh is not None:
         tail = boattail_mesh.copy()
         tail.apply_translation([nose_length + body_length, 0.0, 0.0])
+        tail = _append_aft_cap(tail)
         parts.append((tail, REGION_BOATTAIL))
 
     return parts
@@ -147,7 +172,9 @@ def assemble_rocket(
     region labels; see assemble_rocket_labeled for the labeled variant used by
     feature-specific mesh refinement."""
     parts = [mesh for mesh, _region in _assemble_parts(nosecone_mesh, body_tube_mesh, fins, boattail_mesh)]
-    return trimesh.util.concatenate(parts)
+    combined = trimesh.util.concatenate(parts)
+    combined.merge_vertices()
+    return combined
 
 
 def assemble_rocket_labeled(
@@ -163,4 +190,5 @@ def assemble_rocket_labeled(
     parts = _assemble_parts(nosecone_mesh, body_tube_mesh, fins, boattail_mesh)
     face_regions = np.concatenate([np.full(len(mesh.faces), region, dtype=object) for mesh, region in parts])
     combined = trimesh.util.concatenate([mesh for mesh, _region in parts])
+    combined.merge_vertices()
     return combined, face_regions

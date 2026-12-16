@@ -80,3 +80,11 @@ def test_assemble_rocket_labeled_regions_cover_every_part() -> None:
     fin = trapezoidal_fin(root_chord=0.15, tip_chord=0.05, span=0.08, sweep_distance=0.08, thickness=0.004)
     _rocket, face_regions = assemble_rocket_labeled(nose, body, fins=[fin, fin.copy()])
     assert set(face_regions) == {REGION_NOSECONE, REGION_BODY_TUBE, REGION_FIN}
+
+
+def test_assembled_rocket_hull_closes_aft_end_watertight() -> None:
+    nose = nosecone(length=0.45, base_diameter=0.15)
+    body = body_tube(length=1.55, diameter=0.15)
+    tail = boattail(length=0.14, forward_diameter=0.15, aft_diameter=0.108)
+    hull = assemble_rocket(nose, body, fins=None, boattail_mesh=tail)
+    assert hull.is_watertight

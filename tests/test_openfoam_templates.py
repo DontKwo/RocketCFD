@@ -242,3 +242,13 @@ def test_compressible_and_rho_central_dictionaries_contain_required_entries() ->
     assert '"(p|rho)Final"' in pimple_sol
     assert '"(U|e|k|omega|nuTilda)Final"' in pimple_sol
     assert "relTol          0;" in pimple_sol
+
+
+def test_snappy_hex_mesh_dict_with_body_bounds_adds_refinement_box() -> None:
+    text = templates.snappy_hex_mesh_dict(
+        MeshSettings(), (0.0, 0.0, 0.0), body_bounds=(0.0, 2.0, -0.1, 0.1, -0.1, 0.1), background_cell_size=0.5
+    )
+    assert "body_box" in text
+    assert "type searchableBox;" in text
+    assert "mode    inside;" in text
+    assert "levels  ((1E15 " in text

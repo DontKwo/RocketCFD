@@ -93,9 +93,15 @@ def write_mesh_case(
         templates.block_mesh_dict(domain, cell_counts, ground_plane, symmetry_planes)
     )
     (mesh_dir / "system" / "surfaceFeatureExtractDict").write_text(templates.surface_feature_extract_dict())
+    bg_cell_size = max(bounds[1] - bounds[0], 1e-9) / max(mesh_settings.background_cell_count, 1)
     (mesh_dir / "system" / "snappyHexMeshDict").write_text(
         templates.snappy_hex_mesh_dict(
-            mesh_settings, location, layer_thickness, mesh_settings.feature_refinement_levels,
+            mesh_settings,
+            location,
+            layer_thickness,
+            mesh_settings.feature_refinement_levels,
+            body_bounds=bounds,
+            background_cell_size=bg_cell_size,
         )
     )
     (mesh_dir / "system" / "fvSchemes").write_text(templates.fv_schemes_incompressible())
