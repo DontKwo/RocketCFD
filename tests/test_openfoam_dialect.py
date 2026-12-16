@@ -49,3 +49,13 @@ def test_condition_payload_reports_solver_verified_flag() -> None:
     supersonic = build_condition_payload({"altitude_m": 0.0, "velocity_mps": 680.0})
     assert supersonic["ok"] is True
     assert supersonic["condition"]["solverVerified"] == (supersonic["condition"]["solver"] in settings.VERIFIED_SOLVERS)
+
+
+def test_verified_solvers_match_ci_matrix() -> None:
+    """Keep settings.VERIFIED_SOLVERS synchronized with .github/workflows/ci.yml openfoam-e2e matrix."""
+    ci_path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+    ci_text = ci_path.read_text(encoding="utf-8")
+    match = re.search(r"solver:\s*\[([^\]]+)\]", ci_text)
+    assert match is not None
+    ci_solvers = {item.strip() for item in match.group(1).split(",") if item.strip()}
+    assert ci_solvers == settings.VERIFIED_SOLVERS

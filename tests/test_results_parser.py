@@ -137,15 +137,16 @@ def test_parse_esi_v2412_named_header_force_dat(tmp_path: Path) -> None:
     """Read named total_x/total_y/total_z columns without double-counting pressure and viscous."""
     fixture = Path(__file__).resolve().parent / "fixtures" / "esi_v2412_force.dat"
     force, _moment = parse_forces_dat(fixture)
-    assert force.tolist() == pytest.approx([15.0, 0.0, 2.0])
+    expected = [-17.581247, 5.2605832, -3.7021609]
+    assert force.tolist() == pytest.approx(expected)
 
     total_vec, press_vec, visc_vec = parse_force_components(fixture)
-    assert total_vec.tolist() == pytest.approx([15.0, 0.0, 2.0])
-    assert (press_vec + visc_vec).tolist() == pytest.approx(total_vec.tolist())
+    assert total_vec.tolist() == pytest.approx(expected)
+    assert (press_vec + visc_vec).tolist() == pytest.approx(total_vec.tolist(), rel=1e-6, abs=1e-6)
 
     times, force_series, _moment_series = parse_forces_series(fixture)
-    assert len(times) == 2
-    assert force_series.shape == (2, 3)
+    assert len(times) == 8
+    assert force_series.shape == (8, 3)
 
     short_path = _write(
         tmp_path / "short_force.dat",

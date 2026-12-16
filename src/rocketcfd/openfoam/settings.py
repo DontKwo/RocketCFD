@@ -8,7 +8,9 @@ from pathlib import Path
 from rocketcfd.solver_selection import DEFAULT_MACH_CEILING
 
 OPENFOAM_TARGET = "ESI OpenFOAM v2412 (openfoam.com)"
-VERIFIED_SOLVERS: frozenset[str] = frozenset()
+VERIFIED_SOLVERS: frozenset[str] = frozenset(
+    {"simpleFoam", "rhoSimpleFoam", "rhoPimpleFoam", "rhoCentralFoam"}
+)
 
 TURBULENCE_MODELS = ("kOmegaSST", "SpalartAllmaras")
 

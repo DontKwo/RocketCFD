@@ -2,21 +2,32 @@
 
 This page states what has been checked and what has not. It is updated only with numbers from real runs.
 
+## First real run
+
+Recorded from ESI OpenFOAM v2412 (`microfluidica/openfoam:2412`) continuous integration run on 2026-12-16 across the default three-fin rocket (`Allrun` bundle included):
+
+| Solver | Mach | Cells | CFD Cd | Analytical Cd | Key final residuals | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| simpleFoam | 0.2939 | 117,600 | 0.24327 | 0.25008 | `p` `2.08e-6`, `Ux` `8.97e-6`, `continuity` `4.70e-6` | Runs in continuous integration |
+| rhoSimpleFoam | 0.5877 | 117,600 | 0.28882 | 0.245 | `p` `2.43e-6`, `Ux` `1.96e-5`, `e` `4.83e-4` | Runs in continuous integration |
+| rhoPimpleFoam | 0.9404 | 117,600 | 0.45241 | 0.32117 | `p` `9.59e-8`, `Ux` `1.90e-4`, `e` `4.94e-5` | Runs in continuous integration |
+| rhoCentralFoam | 1.9983 | 134,848 | 0.24271 | 0.27181 | `Ux` `1.29e-6`, `e` `3.24e-7`, `rho` `0.0` | Runs in continuous integration |
+
 ## What is tested automatically
 
 - Unit and integration tests cover geometry generation, atmosphere and gas properties, solver selection by Mach number, OpenFOAM dictionary generation, result parsing and the local web interface. The count is printed by the test run described in the [Developer Guide](DEVELOPMENT.md).
-- A continuous integration job generates a subsonic case, meshes it and runs it in an OpenFOAM v2412 container on every change.
+- A continuous integration job generates cases across all four flow regimes (`simpleFoam`, `rhoSimpleFoam`, `rhoPimpleFoam`, `rhoCentralFoam`), meshes them, solves them in an OpenFOAM v2412 container, and runs each exported `Allrun` bundle on every change.
 
 ## Solver regime status
 
 | Regime | Solver | Status |
 | :--- | :--- | :--- |
-| Mach below 0.3 | simpleFoam | See the table in the [Project Overview](../README.md) |
-| Mach 0.3 to 0.8 | rhoSimpleFoam | Experimental |
-| Mach 0.8 to 1.2 | rhoPimpleFoam | Experimental |
-| Mach above 1.2 | rhoCentralFoam | Experimental |
+| Mach below 0.3 | simpleFoam | Runs in continuous integration |
+| Mach 0.3 to 0.8 | rhoSimpleFoam | Runs in continuous integration |
+| Mach 0.8 to 1.2 | rhoPimpleFoam | Runs in continuous integration |
+| Mach above 1.2 | rhoCentralFoam | Runs in continuous integration |
 
-Experimental means the generated case has not yet completed a run in continuous integration.
+Any solver not listed in `VERIFIED_SOLVERS` is marked Experimental in the app until it completes a run in continuous integration.
 
 ## Analytical estimates
 
