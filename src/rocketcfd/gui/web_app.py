@@ -266,7 +266,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         if route == "/api/import_cad":
-            result, cad_panel = import_cad_payload(payload)
+            upload_payload = {k: v for k, v in payload.items() if k != "filePath"}
+            result, cad_panel = import_cad_payload(upload_payload)
             if cad_panel is not None:
                 with self.session.lock:
                     self.session.panel_mesh = cad_panel
