@@ -181,7 +181,7 @@ def _build_sample_logs(label: str, application: str, cases: list[OpenFoamCaseRes
     final_res = {name: float(vals[-1]) for name, (_iters, vals) in sorted(residuals.items())}
     res_line = ", ".join(f"{field}={residual_val:.2e}" for field, residual_val in final_res.items())
     logs = [
-        f"Loaded bundled OpenFOAM sample dataset: {label}",
+        f"Loaded synthetic demo dataset (analytical estimate times a fixed factor, not solver output): {label}",
         f"Solver: {application} | Turbulence: kOmegaSST | Atmosphere: 1976 US Standard",
         f"Final residuals: {res_line}",
     ]
@@ -196,6 +196,7 @@ def build_sample_result_payload(
     sample_id: str,
     panel_mesh: PanelMesh,
     geometry_params: dict[str, Any] | None = None,
+    theme_name: str = "dark",
 ) -> dict[str, Any]:
     """Assemble pre-computed OpenFOAM sample results, residuals, 3D Cp, and analytical check."""
     if sample_id not in SAMPLE_DATASET_SPECS:
@@ -257,7 +258,11 @@ def build_sample_result_payload(
         )
 
     residuals = _sample_residual_history(selection.application, int(spec["iterations"]))
-    residuals_plot = _render_residuals_plot(residuals)
+    residuals_plot = _render_residuals_plot(
+        residuals,
+        title="Synthetic residual curves (demo dataset, not solver output)",
+        theme_name=theme_name,
+    )
     preview_alpha = float(spec["alphas"][min(1, len(spec["alphas"]) - 1)])
     cp_scalars, cp_range = _compute_regime_cp_field(panel_mesh, mach_num, preview_alpha)
     cp_source = f"OpenFOAM Sample Cp (Mach {mach_num:.2f})"
@@ -266,8 +271,9 @@ def build_sample_result_payload(
 
     return {
         "ok": True,
+        "synthetic": True,
         "sampleId": sample_id,
-        "message": f"Loaded {spec['label']} ({len(cases)} solved cases).",
+        "message": f"Loaded demo dataset {spec['label']} ({len(cases)} synthetic cases, not solver output).",
         "condition": {
             "mach": round(mach_num, 4),
             "solver": selection.application,

@@ -11,6 +11,7 @@ from rocketcfd.openfoam.results_parser import (
     CONTINUITY_FIELD,
     find_forces_file,
     find_surface_sample_file,
+    parse_force_components,
     parse_forces_dat,
     parse_forces_series,
     parse_residual_history,
@@ -130,3 +131,79 @@ def test_parse_residual_history_tracks_fields_and_continuity(tmp_path: Path) -> 
 def test_parse_residual_history_empty_log_returns_empty_dict(tmp_path: Path) -> None:
     log = _write(tmp_path / "log.simpleFoam", "nothing useful here\n")
     assert parse_residual_history(log) == {}
+
+
+def test_parse_esi_v2412_named_header_force_dat(tmp_path: Path) -> None:
+    """Read named total_x/total_y/total_z columns without double-counting pressure and viscous."""
+    fixture = Path(__file__).resolve().parent / "fixtures" / "esi_v2412_force.dat"
+    force, _moment = parse_forces_dat(fixture)
+    assert force.tolist() == pytest.approx([15.0, 0.0, 2.0])
+
+    total_vec, press_vec, visc_vec = parse_force_components(fixture)
+    assert total_vec.tolist() == pytest.approx([15.0, 0.0, 2.0])
+    assert (press_vec + visc_vec).tolist() == pytest.approx(total_vec.tolist())
+
+    times, force_series, _moment_series = parse_forces_series(fixture)
+    assert len(times) == 2
+    assert force_series.shape == (2, 3)
+
+    short_path = _write(
+        tmp_path / "short_force.dat",
+        "# Time\ttotal_x\ttotal_y\ttotal_z\tpressure_x\tpressure_y\tpressure_z\tviscous_x\tviscous_y\tviscous_z\n"
+        "1\t1.2\t0.0\n",
+    )
+    with pytest.raises(ValueError):
+        parse_forces_dat(short_path)
+
+    empty_path = _write(
+        tmp_path / "empty_force.dat",
+        "# Time\ttotal_x\ttotal_y\ttotal_z\n",
+    )
+    with pytest.raises(ValueError):
+        parse_forces_dat(empty_path)
+    with pytest.raises(ValueError):
+        parse_force_components(empty_path)
+
+
+def test_parse_esi_v2412_with_named_and_legacy_moment_files(tmp_path: Path) -> None:
+    """Cover named-column and legacy moment.dat branches plus missing-column errors."""
+    named_case = tmp_path / "named_moment"
+    f_path = _write(
+        named_case / "force.dat",
+        "# Time\ttotal_x\ttotal_y\ttotal_z\tpressure_x\tpressure_y\tpressure_z\tviscous_x\tviscous_y\tviscous_z\n"
+        "1\t10.0\t0.0\t1.0\t8.0\t0.0\t0.9\t2.0\t0.0\t0.1\n"
+        "2\t12.0\t0.0\t2.0\t9.0\t0.0\t1.8\t3.0\t0.0\t0.2\n",
+    )
+    _write(
+        named_case / "moment.dat",
+        "# Time\ttotal_x\ttotal_y\ttotal_z\n"
+        "1\t0.1\t0.2\t0.3\n"
+        "2\t0.4\t0.5\t0.6\n",
+    )
+    force, moment = parse_forces_dat(f_path)
+    assert force.tolist() == pytest.approx([12.0, 0.0, 2.0])
+    assert moment.tolist() == pytest.approx([0.4, 0.5, 0.6])
+    times, force_s, moment_s = parse_forces_series(f_path)
+    assert times.tolist() == [1.0, 2.0]
+    assert force_s.shape == (2, 3)
+    assert moment_s[-1].tolist() == pytest.approx([0.4, 0.5, 0.6])
+
+    legacy_moment_case = tmp_path / "legacy_moment"
+    f_leg = _write(
+        legacy_moment_case / "force.dat",
+        "# Time\ttotal_x\ttotal_y\ttotal_z\n1\t5.0\t0.0\t0.0\n",
+    )
+    _write(legacy_moment_case / "moment.dat", "1 (0.1 0.2 0.3) (0.01 0.02 0.03)\n")
+    force_l, moment_l = parse_forces_dat(f_leg)
+    assert force_l.tolist() == pytest.approx([5.0, 0.0, 0.0])
+    assert moment_l.tolist() == pytest.approx([0.11, 0.22, 0.33])
+    _t_l, _f_sl, m_sl = parse_forces_series(f_leg)
+    assert m_sl[0].tolist() == pytest.approx([0.11, 0.22, 0.33])
+
+    split_leg = _write(tmp_path / "split_leg.dat", SPLIT_FORCE_ROW)
+    total_leg, press_leg, visc_leg = parse_force_components(split_leg)
+    assert (press_leg + visc_leg).tolist() == pytest.approx(total_leg.tolist())
+
+    bad_hdr = _write(tmp_path / "missing_col.dat", "# Time\ttotal_x\ttotal_y\n1\t1.0\t2.0\n")
+    with pytest.raises(ValueError, match="missing column"):
+        parse_forces_dat(bad_hdr)

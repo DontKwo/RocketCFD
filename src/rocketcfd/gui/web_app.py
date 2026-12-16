@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import partial
 from http import HTTPStatus
@@ -10,19 +11,21 @@ import json
 import mimetypes
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 import urllib.request
 import webbrowser
 
 from rocketcfd.analytical import normalize_geometry_params
 from rocketcfd.geometry import PanelMesh
 from rocketcfd.gui.job_runner import JobManager, import_existing_results_payload
+from rocketcfd.paths import user_data_dir
 from rocketcfd.gui.sample_results import build_sample_result_payload, list_sample_datasets
 from rocketcfd.gui.studio_compute import (
     build_condition_payload,
@@ -93,6 +96,32 @@ def find_chromium_browser() -> str | None:
     return None
 
 
+MAX_BODY_BYTES = 64 * 1024 * 1024
+LOOPBACK_NAMES = ("127.0.0.1", "localhost")
+
+
+def request_rejection(method: str, headers: Mapping[str, str], port: int) -> tuple[HTTPStatus, str] | None:
+    """Returns (status, message) when the request must be refused, else None."""
+    host = (headers.get("Host") or "").strip().lower()
+    if host not in {f"{name}:{port}" for name in LOOPBACK_NAMES}:
+        return HTTPStatus.FORBIDDEN, "Host header not allowed."
+    origin = headers.get("Origin")
+    if origin is not None and origin.strip().lower() not in {f"http://{name}:{port}" for name in LOOPBACK_NAMES}:
+        return HTTPStatus.FORBIDDEN, "Cross-origin request refused."
+    if method != "POST":
+        return None
+    content_type = (headers.get("Content-Type") or "").split(";")[0].strip().lower()
+    if content_type != "application/json":
+        return HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type must be application/json."
+    try:
+        length = int(headers.get("Content-Length") or "0")
+    except ValueError:
+        return HTTPStatus.BAD_REQUEST, "Invalid Content-Length."
+    if length < 0 or length > MAX_BODY_BYTES:
+        return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Request body too large."
+    return None
+
+
 @dataclass
 class StudioSession:
     """Thread-safe active geometry and background OpenFOAM job session."""
@@ -151,6 +180,10 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         """Handle static asset downloads, Three.js vendor modules, defaults, and job polling."""
+        refusal = request_rejection(self.command, self.headers, self.server.server_address[1])
+        if refusal is not None:
+            self._send_json(refusal[0], {"ok": False, "error": refusal[1]})
+            return
         route = urlparse(self.path).path
         static_routes = {
             "/": self.static_dir / "index.html",
@@ -159,6 +192,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             "/styles.css": self.static_dir / "styles.css",
             "/app.js": self.static_dir / "app.js",
             "/icon.png": self.assets_dir / "icon.png",
+            "/favicon.ico": self.assets_dir / "icon.ico",
         }
         if route in static_routes:
             self._send_file(static_routes[route])
@@ -176,6 +210,25 @@ class StudioHandler(BaseHTTPRequestHandler):
         if route == "/api/results/samples":
             self._send_json(HTTPStatus.OK, {"ok": True, "samples": list_sample_datasets()})
             return
+        if route.startswith("/api/exports/"):
+            file_name = unquote(route[len("/api/exports/"):])
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}\.zip", file_name):
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Export archive not found."})
+                return
+            exports_root = (user_data_dir() / "exports").resolve()
+            candidate = (exports_root / file_name).resolve()
+            if not candidate.is_relative_to(exports_root) or not candidate.is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Export archive not found."})
+                return
+            content = candidate.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{file_name}"')
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(content)
+            return
         if route.startswith("/api/jobs/"):
             job_id = route[len("/api/jobs/"):].strip("/")
             res = self.session.jobs.poll_job(job_id)
@@ -185,6 +238,10 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         """Handle geometry, CAD import, solver, OpenFOAM jobs, validation, and case export."""
+        refusal = request_rejection(self.command, self.headers, self.server.server_address[1])
+        if refusal is not None:
+            self._send_json(refusal[0], {"ok": False, "error": refusal[1]})
+            return
         route = urlparse(self.path).path
         try:
             payload = self._read_json()
@@ -240,7 +297,11 @@ class StudioHandler(BaseHTTPRequestHandler):
             raw_geom = payload.get("geometry")
             if isinstance(raw_geom, dict):
                 geom_params = normalize_geometry_params(raw_geom)
-            result = import_existing_results_payload(str(payload.get("directory", "")), geometry_params=geom_params)
+            result = import_existing_results_payload(
+                str(payload.get("directory", "")),
+                geometry_params=geom_params,
+                theme_name=str(payload.get("theme", "dark")),
+            )
             self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
             return
 
@@ -249,7 +310,12 @@ class StudioHandler(BaseHTTPRequestHandler):
                 current_panel = self.session.panel_mesh
                 geom_params = dict(self.session.geometry_params)
             sample_id = str(payload.get("sampleId") or payload.get("sample_id") or "subsonic_simplefoam").strip()
-            result = build_sample_result_payload(sample_id, current_panel, geom_params)
+            result = build_sample_result_payload(
+                sample_id,
+                current_panel,
+                geom_params,
+                theme_name=str(payload.get("theme", "dark")),
+            )
             if result.get("ok") and isinstance(result.get("mesh3d"), dict):
                 result["mesh3d"]["vertexCount"] = int(current_panel.vertices.shape[0])
             self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
@@ -306,7 +372,7 @@ def capture_screenshot(base_url: str, output_target: Path) -> None:
                 base_url,
             ],
             check=True,
-            timeout=45,
+            timeout=120,
         )
     if not target_png.is_file() or target_png.stat().st_size < 1000:
         raise RuntimeError(f"Screenshot missing or empty: {target_png}")

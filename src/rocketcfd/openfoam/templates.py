@@ -185,11 +185,20 @@ mergePatchPairs
 """
 
 
-def surface_features_dict() -> str:
-    return f"""{_header("dictionary", "surfaceFeaturesDict")}
-surfaces ("body.stl");
-includedAngle 150;
-writeObj no;
+def surface_feature_extract_dict() -> str:
+    """Return ESI OpenFOAM surfaceFeatureExtractDict targeting body.stl."""
+    return f"""{_header("dictionary", "surfaceFeatureExtractDict")}
+body.stl
+{{
+    extractionMethod    extractFromSurface;
+    includedAngle       150;
+    subsetFeatures
+    {{
+        nonManifoldEdges    no;
+        openEdges           yes;
+    }}
+    writeObj            no;
+}}
 """
 
 
@@ -522,7 +531,10 @@ wallDist
 
 
 def fv_schemes_rho_central() -> str:
+    """Return fvSchemes dictionary for rhoCentralFoam supersonic compressible solves."""
     return f"""{_header("dictionary", "fvSchemes")}
+fluxScheme      Kurganov;
+
 ddtSchemes
 {{
     default Euler;
@@ -536,6 +548,10 @@ gradSchemes
 divSchemes
 {{
     default             none;
+    div(tauMC)          Gauss linear;
+    div(phi,k)          Gauss upwind;
+    div(phi,omega)      Gauss upwind;
+    div(phi,nuTilda)    Gauss upwind;
 }}
 
 laplacianSchemes
@@ -554,6 +570,11 @@ interpolationSchemes
 snGradSchemes
 {{
     default corrected;
+}}
+
+wallDist
+{{
+    method meshWave;
 }}
 """
 
@@ -617,6 +638,25 @@ def fv_solution_compressible(convergence_residual: float, steady: bool) -> str:
         "(k|omega|nuTilda)" {convergence_residual:.3g};
     }}"""
     pimple_extra = "" if steady else "\n    nOuterCorrectors 2;\n    nCorrectors      1;\n    nNonOrthogonalCorrectors 1;"
+    final_entries = ""
+    if not steady:
+        final_entries = """
+
+    "(p|rho)Final"
+    {
+        solver          GAMG;
+        smoother        GaussSeidel;
+        tolerance       1e-7;
+        relTol          0;
+    }
+
+    "(U|e|k|omega|nuTilda)Final"
+    {
+        solver          smoothSolver;
+        smoother        GaussSeidel;
+        tolerance       1e-8;
+        relTol          0;
+    }"""
     return f"""{_header("dictionary", "fvSolution")}
 solvers
 {{
@@ -634,7 +674,7 @@ solvers
         smoother        GaussSeidel;
         tolerance       1e-8;
         relTol          0.1;
-    }}
+    }}{final_entries}
 }}
 
 {algorithm}
@@ -658,9 +698,30 @@ relaxationFactors
 
 
 def fv_solution_rho_central() -> str:
+    """Return fvSolution dictionary for rhoCentralFoam explicit density-based solves."""
     return f"""{_header("dictionary", "fvSolution")}
 solvers
 {{
+    "(rho|rhoU|rhoE)"
+    {{
+        solver          diagonal;
+    }}
+
+    U
+    {{
+        solver          smoothSolver;
+        smoother        GaussSeidel;
+        nSweeps         2;
+        tolerance       1e-09;
+        relTol          0.01;
+    }}
+
+    e
+    {{
+        $U;
+        relTol          0.1;
+    }}
+
     "(k|omega|nuTilda)"
     {{
         solver          smoothSolver;

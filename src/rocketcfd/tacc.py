@@ -23,12 +23,13 @@ class TaccSettings:
     username: str
     allocation: str
     remote_case_root: str
-    openfoam_module: str = "openfoam/2306"
+    openfoam_module: str = "openfoam/2412"
     queue: str = "normal"
     nodes: int = 1
     tasks_per_node: int = 56
     walltime: str = "02:00:00"
     ssh_key_path: str = ""
+    launcher: str = "ibrun"
 
 
 def _ssh_prefix(settings: TaccSettings) -> list[str]:
@@ -40,6 +41,9 @@ def _ssh_prefix(settings: TaccSettings) -> list[str]:
 
 
 def generate_slurm_script(job_name: str, remote_case_dir: str, application: str, settings: TaccSettings) -> str:
+    launcher = settings.launcher.strip()
+    if launcher not in {"ibrun", "srun"}:
+        raise ValueError(f"Unsupported SLURM MPI launcher '{settings.launcher}'; choose 'srun' or 'ibrun'.")
     total_tasks = settings.nodes * settings.tasks_per_node
     lines = [
         "#!/bin/bash",
@@ -55,7 +59,7 @@ def generate_slurm_script(job_name: str, remote_case_dir: str, application: str,
         f"module load {settings.openfoam_module}",
         f"cd {remote_case_dir}",
         "decomposePar",
-        f"ibrun -n {total_tasks} {application} -parallel",
+        f"{launcher} -n {total_tasks} {application} -parallel",
         "reconstructPar -latestTime",
         "",
     ]

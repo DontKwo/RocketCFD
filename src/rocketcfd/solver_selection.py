@@ -54,8 +54,7 @@ def select_solver(mach: float, mach_ceiling: float = DEFAULT_MACH_CEILING) -> So
         raise MachOutOfRangeError(f"Mach number must be non-negative, got {mach:g}.")
     if mach > mach_ceiling:
         raise MachOutOfRangeError(
-            f"Mach {mach:g} exceeds the configured ceiling of {mach_ceiling:g}. Raise the "
-            "Mach ceiling in advanced solver settings to allow it."
+            f"Mach {mach:g} exceeds the configured ceiling of {mach_ceiling:g}. This release does not run cases above that Mach number."
         )
 
     if mach < _INCOMPRESSIBLE_CEILING:

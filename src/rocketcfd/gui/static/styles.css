@@ -38,9 +38,15 @@ body {
   align-items: start;
 }
 
-@media (min-width: 1080px) {
+@media (min-width: 1080px) { /* noqa: 58 */
   .studio-workspace {
     grid-template-columns: var(--size-375) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1079px) { /* noqa: 58 */
+  .studio-main {
+    order: -1;
   }
 }
 
@@ -126,9 +132,24 @@ button {
   border: var(--border-1) solid var(--panel-border);
 }
 
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+summary {
+  min-height: var(--size-44);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+summary:focus-visible {
   outline: var(--border-2) solid var(--accent);
   outline-offset: var(--space-2);
 }
@@ -227,6 +248,10 @@ select:focus-visible {
 
 .table-wrap {
   overflow-x: auto;
+}
+
+.table-wrap table {
+  min-width: var(--size-720);
 }
 
 table {
@@ -351,4 +376,44 @@ th {
 .envelope-badge.is-caution {
   background: var(--badge-caution-bg);
   color: var(--badge-caution-text);
+}
+
+.notice-warning {
+  margin-top: var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-1) solid var(--badge-caution-text);
+  border-radius: var(--radius-8);
+  background: var(--badge-caution-bg);
+  color: var(--badge-caution-text);
+}
+
+.export-summary {
+  margin-bottom: var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.export-path {
+  display: block;
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-8);
+  border: var(--border-1) solid var(--panel-border);
+  background: var(--input-bg);
+  overflow-wrap: anywhere;
+  font-family: Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-44);
+  padding: var(--space-10) var(--space-16);
+  border-radius: var(--radius-8);
+  border: var(--border-1) solid var(--panel-border);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
 }

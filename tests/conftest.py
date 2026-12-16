@@ -2,7 +2,20 @@
 from __future__ import annotations
 
 import subprocess
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolated_tempdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Redirect temporary files and app data to pytest's tmp_path for every test."""
+    scratch = tmp_path / "tmp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    monkeypatch.setenv("ROCKETCFD_DATA_DIR", str(tmp_path / "data"))
 
 
 def fake_subprocess_run(returncode: int = 0, stdout: str = "", stderr: str = "") -> Callable[..., subprocess.CompletedProcess]:

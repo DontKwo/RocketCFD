@@ -1,7 +1,7 @@
 [project]
 name = "rocketcfd"
-version = "0.1.0"
-description = "Automated OpenFOAM CFD tool for LRA rocket aerodynamics."
+version = "0.2.0"
+description = "Rocket aerodynamics studio that builds and runs OpenFOAM cases."
 license = { text = "MIT" }
 readme = "README.md"
 authors = [
@@ -14,8 +14,6 @@ dependencies = [
     "networkx>=3.4.0",
     "numpy>=2.5.2",
     "pint>=0.25.3",
-    "pymeshfix>=0.18.1",
-    "pyvista>=0.48.4",
     "requests>=2.32.0",
     "scipy>=1.18.1",
     "shapely>=2.0.0",
@@ -24,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 cad = ["cadquery-ocp>=7.9.3.1.1"]
+repair = ["pymeshfix>=0.18.1", "pyvista>=0.48.4"]
 
 [project.scripts]
 rocketcfd = "rocketcfd:main"
@@ -35,5 +34,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pyinstaller>=6.10",
+    "pymeshfix>=0.18.1",
     "pytest>=9.1.1",
+    "pyvista>=0.48.4",
 ]

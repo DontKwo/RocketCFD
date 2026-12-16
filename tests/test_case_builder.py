@@ -3,8 +3,10 @@ an OpenFOAM install to run them."""
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import numpy as np
+import pytest
 import trimesh
 
 from rocketcfd.flow import FlowCondition
@@ -122,3 +124,40 @@ def test_write_mesh_case_applies_feature_refinement_levels(tmp_path: Path) -> No
     write_mesh_case(mesh_dir, panel_mesh, mesh_settings, ground_plane=None)
     snappy_text = (mesh_dir / "system" / "snappyHexMeshDict").read_text()
     assert "nosecone { level (5 6); }" in snappy_text
+
+
+def test_transient_and_steady_control_dict_end_time(tmp_path: Path) -> None:
+    """Use flow-through time for transient solvers and max_iterations for steady solvers."""
+    mesh_dir = _mesh_dir(tmp_path)
+
+    transient_dir = tmp_path / "run_transient"
+    supersonic_cond = FlowCondition(name="m2", velocity=680.0, alpha_deg=0.0, beta_deg=0.0)
+    write_run_case(
+        transient_dir,
+        mesh_dir,
+        supersonic_cond,
+        SolverSettings(flow_through_times=5.0, max_iterations=1000),
+        np.zeros(3),
+        None,
+        2.0,
+    )
+    transient_ctrl = (transient_dir / "system" / "controlDict").read_text()
+    end_match = re.search(r"endTime\s+([0-9eE.+_-]+);", transient_ctrl)
+    assert end_match is not None
+    assert float(end_match.group(1)) == pytest.approx(5.0 * 2.0 / 680.0, rel=0.01)
+
+    steady_dir = tmp_path / "run_steady"
+    subsonic_cond = FlowCondition(name="m01", velocity=30.0, alpha_deg=0.0, beta_deg=0.0)
+    write_run_case(
+        steady_dir,
+        mesh_dir,
+        subsonic_cond,
+        SolverSettings(max_iterations=350),
+        np.zeros(3),
+        None,
+        2.0,
+    )
+    steady_ctrl = (steady_dir / "system" / "controlDict").read_text()
+    steady_match = re.search(r"endTime\s+([0-9eE.+_-]+);", steady_ctrl)
+    assert steady_match is not None
+    assert float(steady_match.group(1)) == pytest.approx(350.0)

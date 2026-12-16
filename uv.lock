@@ -1030,7 +1030,7 @@ wheels = [
 
 [[package]]
 name = "rocketcfd"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "mapbox-earcut" },
@@ -1038,8 +1038,6 @@ dependencies = [
     { name = "networkx" },
     { name = "numpy" },
     { name = "pint" },
-    { name = "pymeshfix" },
-    { name = "pyvista" },
     { name = "requests" },
     { name = "scipy" },
     { name = "shapely" },
@@ -1050,11 +1048,17 @@ dependencies = [
 cad = [
     { name = "cadquery-ocp" },
 ]
+repair = [
+    { name = "pymeshfix" },
+    { name = "pyvista" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "pyinstaller" },
+    { name = "pymeshfix" },
     { name = "pytest" },
+    { name = "pyvista" },
 ]
 
 [package.metadata]
@@ -1065,19 +1069,21 @@ requires-dist = [
     { name = "networkx", specifier = ">=3.4.0" },
     { name = "numpy", specifier = ">=2.5.2" },
     { name = "pint", specifier = ">=0.25.3" },
-    { name = "pymeshfix", specifier = ">=0.18.1" },
-    { name = "pyvista", specifier = ">=0.48.4" },
+    { name = "pymeshfix", marker = "extra == 'repair'", specifier = ">=0.18.1" },
+    { name = "pyvista", marker = "extra == 'repair'", specifier = ">=0.48.4" },
     { name = "requests", specifier = ">=2.32.0" },
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "shapely", specifier = ">=2.0.0" },
     { name = "trimesh", specifier = ">=5.1.0" },
 ]
-provides-extras = ["cad"]
+provides-extras = ["cad", "repair"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "pyinstaller", specifier = ">=6.10" },
+    { name = "pymeshfix", specifier = ">=0.18.1" },
     { name = "pytest", specifier = ">=9.1.1" },
+    { name = "pyvista", specifier = ">=0.48.4" },
 ]
 
 [[package]]

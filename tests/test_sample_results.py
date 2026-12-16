@@ -1,6 +1,8 @@
 """Tests for bundled pre-computed OpenFOAM sample result datasets and 3D Cp mapping."""
 from __future__ import annotations
 
+import pytest
+
 from rocketcfd.gui.openfoam_results import RESULT_HEADERS
 from rocketcfd.gui.sample_results import build_sample_result_payload, list_sample_datasets
 from rocketcfd.gui.studio_compute import build_default_panel_mesh
@@ -54,3 +56,12 @@ def test_build_sample_result_payloads_complete() -> None:
 
     missing = build_sample_result_payload("unknown_sample", panel, {})
     assert missing["ok"] is False
+
+
+@pytest.mark.parametrize("sample_id", ["subsonic_simplefoam", "transonic_rhopimple", "supersonic_rhocentral"])
+def test_sample_payload_flags_synthetic_origin(sample_id: str) -> None:
+    """Confirm every bundled demo dataset explicitly flags itself as synthetic."""
+    panel = build_default_panel_mesh()
+    payload = build_sample_result_payload(sample_id, panel, {})
+    assert payload["synthetic"] is True
+    assert "not solver output" in payload["message"]

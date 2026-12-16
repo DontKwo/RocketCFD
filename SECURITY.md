@@ -24,6 +24,10 @@ If you discover a security issue in `DontKwo/RocketCFD`:
 2. Open a [Private Vulnerability Report](https://github.com/DontKwo/RocketCFD/security/advisories/new) on GitHub (or contact `@DontKwo` via GitHub profile).
 3. Include reproduction steps, operating system, and any suggested fix.
 
+## Scope
+
+RocketCFD starts a web server on `127.0.0.1` for its own window and runs OpenFOAM commands you start through WSL, a native install or Docker. A report is in scope if a web page or another machine can reach that local server, if a setting or file name can run a command you did not start, or if a download route can read files outside the export folder.
+
 ## Related Documentation
 
 - [Project Overview](README.md)

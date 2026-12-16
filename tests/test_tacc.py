@@ -57,3 +57,27 @@ def test_job_status_returns_state(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert job_status("12345", SETTINGS) == "RUNNING"
+
+
+def test_generic_slurm_launchers_and_validation() -> None:
+    """Support both srun and ibrun launchers while rejecting unknown launchers or empty fields."""
+    from rocketcfd.gui.studio_compute import build_tacc_script_payload  # noqa: 13
+
+    srun_settings = TaccSettings(
+        host="cluster.example.edu", username="u", allocation="alloc1", remote_case_root="/work/cases", launcher="srun"
+    )
+    script = generate_slurm_script("job_srun", "/work/cases/job_srun", "simpleFoam", srun_settings)
+    assert "srun -n 56 simpleFoam -parallel" in script
+
+    ibrun_res = build_tacc_script_payload(
+        {"host": "cluster.example.edu", "allocation": "alloc1", "launcher": "ibrun", "application": "simpleFoam"}
+    )
+    assert ibrun_res["ok"] is True
+    assert "ibrun -n 56 simpleFoam -parallel" in str(ibrun_res["script"])
+
+    bad_launcher = build_tacc_script_payload({"host": "h", "allocation": "a", "launcher": "mpirun"})
+    assert bad_launcher["ok"] is False
+
+    empty_res = build_tacc_script_payload({"host": "", "allocation": ""})
+    assert empty_res["ok"] is False
+    assert "Enter the cluster login host and allocation first." in empty_res["error"]

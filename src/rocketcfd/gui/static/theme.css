@@ -16,6 +16,8 @@
   --badge-pass-text: #bbf7d0;
   --badge-caution-bg: #78350f;
   --badge-caution-text: #fde68a;
+  --viewport-bg: #0b1222;
+  --viewport-line: #38bdf8;
 }
 
 :root[data-theme="light"] {
@@ -36,6 +38,8 @@
   --badge-pass-text: #166534;
   --badge-caution-bg: #fef3c7;
   --badge-caution-text: #92400e;
+  --viewport-bg: #e2e8f0;
+  --viewport-line: #0369a1;
 }
 
 :root {
@@ -64,5 +68,6 @@
   --size-360: 360px;
   --size-375: 375px;
   --size-465: 465px;
+  --size-720: 720px;
   --size-1420: 1420px;
 }

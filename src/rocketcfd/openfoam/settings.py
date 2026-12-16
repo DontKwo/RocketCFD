@@ -7,6 +7,9 @@ from pathlib import Path
 
 from rocketcfd.solver_selection import DEFAULT_MACH_CEILING
 
+OPENFOAM_TARGET = "ESI OpenFOAM v2412 (openfoam.com)"
+VERIFIED_SOLVERS: frozenset[str] = frozenset()
+
 TURBULENCE_MODELS = ("kOmegaSST", "SpalartAllmaras")
 
 EXECUTION_NATIVE_LINUX = "native_linux"
@@ -120,6 +123,7 @@ class SolverSettings:
     convergence_residual: float = 1e-4
     n_processors: int = field(default_factory=lambda: max(1, os.cpu_count() or 1))
     mach_ceiling: float = DEFAULT_MACH_CEILING
+    flow_through_times: float = 5.0
 
 
 @dataclass

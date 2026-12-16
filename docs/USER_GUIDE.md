@@ -27,7 +27,26 @@ Use the **Flight & Solver Setup** card:
 
 1. In **OpenFOAM Runner**, select your backend (**Windows WSL2**, **Native Linux**, or **Docker (OpenFOAM 2412)**), CPU core count, velocity list, and alpha list.
 2. Click **Run Sweep** to execute asynchronous OpenFOAM jobs, monitor live log output and residual convergence curves, and inspect aerodynamic force tables under **Residuals & Results** (or import existing OpenFOAM folders and export CSV results).
-3. Under **Validation & HPC**, run benchmark validation comparisons or enter your TACC host and SLURM allocation to generate ready-to-submit cluster batch scripts.
+3. Under **Validation & HPC**, run benchmark validation comparisons or enter your cluster host, allocation, and MPI launcher (`srun` or `ibrun`) to generate ready-to-submit SLURM batch scripts.
+
+## Export a runnable case
+
+Click **Export Case** to generate a standalone ESI OpenFOAM v2412 directory and `.zip` archive under your `RocketCFD/exports` folder. The interface displays the full folder path with a **Copy path** action and a **Download zip** link. Run the exported case by sourcing the OpenFOAM v2412 bashrc, changing into the folder, and running `./Allrun`. An empty `case.foam` marker is included so you can open results directly in ParaView.
+
+## Drag curve export
+
+The drag curve file has two columns, Mach number and drag coefficient, with no header. RocketPy reads this layout for power-off drag. The **Export Drag Curve CSV** button becomes active after a live sweep or imported OpenFOAM case.
+
+## Runner settings
+
+Expand **Runner settings** inside the **OpenFOAM Runner** card to configure six fields persisted locally across reloads:
+
+- OpenFOAM bashrc path (`auto-detect` when blank)
+- WSL distro (`default distro` when blank, shown when Backend is Windows WSL2)
+- Docker image (`microfluidica/openfoam:2412`, shown when Backend is Docker)
+- Case folder (`~/rocketcfd-openfoam-cases` when blank)
+- Turbulence model (`kOmegaSST` or `SpalartAllmaras`)
+- Max iterations (`10` to `100000`, default `1000`)
 
 ## Related Documentation
 

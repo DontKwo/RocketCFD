@@ -209,3 +209,36 @@ def test_snappy_hex_mesh_dict_feature_refinement_adds_named_region_levels() -> N
     )
     assert "fin { level (4 6); }" in text
     assert "nosecone { level (3 5); }" in text
+
+
+def test_compressible_and_rho_central_dictionaries_contain_required_entries() -> None:
+    """Verify fvSchemes, fvSolution for rhoCentralFoam and PIMPLE Final entries."""
+    rc_schemes = templates.fv_schemes_rho_central()
+    for token in (
+        "fluxScheme      Kurganov;",
+        "ddtSchemes",
+        "gradSchemes",
+        "div(tauMC)          Gauss linear;",
+        "div(phi,k)          Gauss upwind;",
+        "reconstruct(rho)    vanLeer;",
+        "reconstruct(U)      vanLeerV;",
+        "reconstruct(T)      vanLeer;",
+        "wallDist",
+    ):
+        assert token in rc_schemes
+
+    rc_solution = templates.fv_solution_rho_central()
+    for token in (
+        '"(rho|rhoU|rhoE)"',
+        "solver          diagonal;",
+        "U",
+        "nSweeps         2;",
+        "e",
+        '"(k|omega|nuTilda)"',
+    ):
+        assert token in rc_solution
+
+    pimple_sol = templates.fv_solution_compressible(1e-4, steady=False)
+    assert '"(p|rho)Final"' in pimple_sol
+    assert '"(U|e|k|omega|nuTilda)Final"' in pimple_sol
+    assert "relTol          0;" in pimple_sol

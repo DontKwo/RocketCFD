@@ -2,6 +2,7 @@
 stdout back line by line."""
 from __future__ import annotations
 
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -18,7 +19,7 @@ def solve_log_filename(application: str) -> str:
 
 
 def mesh_commands() -> list[str]:
-    return ["blockMesh", "surfaceFeatures", "snappyHexMesh -overwrite"]
+    return ["blockMesh", "surfaceFeatureExtract", "snappyHexMesh -overwrite"]
 
 
 def check_mesh_command() -> str:
@@ -73,7 +74,10 @@ def find_openfoam_bashrc_native() -> str | None:
 def _bashrc_exists_via(command_prefix: list[str], bashrc: str) -> bool:
     try:
         completed = subprocess.run(
-            [*command_prefix, "bash", "-lc", f"test -f '{bashrc}'"], capture_output=True, timeout=15, check=False,
+            [*command_prefix, "bash", "-lc", f"test -f {shlex.quote(bashrc)}"],
+            capture_output=True,
+            timeout=15,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -155,14 +159,18 @@ def run_commands(
     commands: list[str], case_dir: Path, wsl_settings: WslSettings, on_line: Callable[[str], None],
 ) -> None:
     wsl_case_dir = to_wsl_path(case_dir)
+    q_bashrc = shlex.quote(wsl_settings.openfoam_bashrc)
+    q_dir = shlex.quote(wsl_case_dir)
     for command in commands:
-        script = f"set -o pipefail; source '{wsl_settings.openfoam_bashrc}' && cd '{wsl_case_dir}' && {command}"
+        script = f"set -o pipefail; source {q_bashrc} && cd {q_dir} && {command}"
         stream_process([*wsl_command_prefix(wsl_settings), "--", "bash", "-lc", script], on_line, command)
 
 
 def run_commands_native(
     commands: list[str], case_dir: Path, native_settings: NativeLinuxSettings, on_line: Callable[[str], None],
 ) -> None:
+    q_bashrc = shlex.quote(native_settings.openfoam_bashrc)
+    q_dir = shlex.quote(str(case_dir))
     for command in commands:
-        script = f"set -o pipefail; source '{native_settings.openfoam_bashrc}' && cd '{case_dir}' && {command}"
+        script = f"set -o pipefail; source {q_bashrc} && cd {q_dir} && {command}"
         stream_process(["bash", "-lc", script], on_line, command)

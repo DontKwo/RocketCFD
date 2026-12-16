@@ -26,6 +26,27 @@ Solver selection is fully automated based on the configured Mach number (see [so
 ### How do boundary conditions work in RocketCFD?
 When you define a flight condition (Velocity, Alpha, Beta, Altitude), RocketCFD automatically writes the correct OpenFOAM dictionaries in the `0/` directory. It uses the 1976 Standard Atmosphere to calculate freestream pressure and temperature, and maps your vehicle's orientation into the velocity field boundary equations.
 
+### Does RocketCFD include OpenFOAM?
+No. Geometry, solver choice, charts and case export work without it. Solver runs need ESI OpenFOAM v2412 through WSL2, a native Linux install or Docker. See the [OpenFOAM Installation](OPENFOAM_INSTALLATION.md) guide.
+
+### Does it work with OpenFOAM from openfoam.org (versions 11, 12)?
+No. The generated cases use ESI v2412 utility names and file formats.
+
+### Is the demo dataset real CFD?
+No. It is synthetic and labelled as such. See [Validation Status](VALIDATION.md).
+
+### Which solver regimes are proven?
+The ones marked as running in continuous integration in [Validation Status](VALIDATION.md). The others are labelled Experimental in the app.
+
+### Why does the Windows app take a while to open?
+It is a single file that unpacks itself on each start. The first start also builds a font cache.
+
+### Can I import STEP or IGES?
+Only from a source install with the CAD extra. Release downloads read STL, OBJ and PLY.
+
+### Where are exported cases?
+In the `RocketCFD/exports` folder in your home folder. The app shows the full path after each export.
+
 ## Related Documentation
 
 - [Project Overview](../README.md)
