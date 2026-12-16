@@ -57,6 +57,8 @@ def test_supersonic_case_writes_compressible_fields(tmp_path: Path) -> None:
     assert selection.application == "rhoCentralFoam"
     assert (run_dir / "constant" / "thermophysicalProperties").exists()
     assert (run_dir / "0" / "T").exists()
+    assert (run_dir / "0" / "alphat").exists()
+    assert "compressible::alphatJayatillekeWallFunction" in (run_dir / "0" / "alphat").read_text()
     assert (run_dir / "0" / "p").read_text().count("dimensions [1 -1 -2 0 0 0 0]") == 1
 
 

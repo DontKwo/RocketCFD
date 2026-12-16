@@ -166,6 +166,7 @@ def test_control_dict_transient_adds_courant_control() -> None:
     text = templates.control_dict("rhoPimpleFoam", 1.0, 0.1, transient=True, max_courant=0.8)
     assert "adjustTimeStep  yes;" in text
     assert "maxCo           0.8;" in text
+    assert "writeControl    adjustableRunTime;" in text
 
 
 def test_thermophysical_properties_has_perfect_gas_block() -> None:

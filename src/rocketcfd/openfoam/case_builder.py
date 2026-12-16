@@ -128,6 +128,7 @@ def _write_turbulence_fields(
     nu_tilda0: float,
     symmetry_planes: tuple[SymmetryPlane, ...],
     field_dir_name: str = "0",
+    compressible: bool = False,
 ) -> None:
     field_dir = run_dir / field_dir_name
     if solver_settings.turbulence_model == "kOmegaSST":
@@ -137,6 +138,8 @@ def _write_turbulence_fields(
     else:
         (field_dir / "nuTilda").write_text(templates.nu_tilda_field(nu_tilda0, wall_patches, symmetry_planes))
         (field_dir / "nut").write_text(templates.nut_field_sa(wall_patches, symmetry_planes))
+    if compressible:
+        (field_dir / "alphat").write_text(templates.alphat_field(wall_patches, symmetry_planes))
 
 
 def write_solver_files(
@@ -214,7 +217,11 @@ def write_solver_files(
                 templates.fv_solution_compressible(solver_settings.convergence_residual, selection.steady)
             )
         (field_dir / "U").write_text(templates.u_field(velocity, wall_patches, symmetry_planes))
-        (field_dir / "p").write_text(templates.p_field_compressible(pressure, wall_patches, symmetry_planes))
+        (field_dir / "p").write_text(
+            templates.p_field_compressible(
+                pressure, wall_patches, symmetry_planes, supersonic=(selection.regime == SUPERSONIC),
+            )
+        )
         (field_dir / "T").write_text(
             templates.t_field(
                 condition.temperature, wall_patches, condition.adiabatic_wall, condition.wall_temperature,
@@ -227,7 +234,15 @@ def write_solver_files(
         )
 
     _write_turbulence_fields(
-        run_dir, solver_settings, wall_patches, k0, omega0, nu_tilda0, symmetry_planes, field_dir_name=field_dir_name
+        run_dir,
+        solver_settings,
+        wall_patches,
+        k0,
+        omega0,
+        nu_tilda0,
+        symmetry_planes,
+        field_dir_name=field_dir_name,
+        compressible=(selection.regime != INCOMPRESSIBLE),
     )
     return selection
 

@@ -448,11 +448,13 @@ functions
 }}
 """
     if transient:
+        write_control = "adjustableRunTime"
         time_control = f"""deltaT          {initial_delta_t:.3g};
 adjustTimeStep  yes;
 maxCo           {max_courant:.3g};
 maxDeltaT       1;"""
     else:
+        write_control = "timeStep"
         time_control = "deltaT          1;"
 
     return f"""{_header("dictionary", "controlDict")}
@@ -462,7 +464,7 @@ startTime       0;
 stopAt          endTime;
 endTime         {end_time:.9g};
 {time_control}
-writeControl    timeStep;
+writeControl    {write_control};
 writeInterval   {write_interval:.9g};
 purgeWrite      2;
 writeFormat     ascii;
@@ -529,7 +531,8 @@ ddtSchemes
 
 gradSchemes
 {{
-    default Gauss linear;
+    default cellLimited Gauss linear 1;
+    grad(U) cellLimited Gauss linear 1;
 }}
 
 divSchemes
@@ -547,7 +550,7 @@ divSchemes
 
 laplacianSchemes
 {{
-    default Gauss linear corrected;
+    default Gauss linear limited 0.5;
 }}
 
 interpolationSchemes
@@ -557,7 +560,7 @@ interpolationSchemes
 
 snGradSchemes
 {{
-    default corrected;
+    default limited 0.5;
 }}
 
 wallDist
@@ -579,7 +582,7 @@ ddtSchemes
 
 gradSchemes
 {{
-    default Gauss linear;
+    default cellLimited Gauss linear 1;
 }}
 
 divSchemes
@@ -593,7 +596,7 @@ divSchemes
 
 laplacianSchemes
 {{
-    default Gauss linear corrected;
+    default Gauss linear limited 0.5;
 }}
 
 interpolationSchemes
@@ -606,7 +609,7 @@ interpolationSchemes
 
 snGradSchemes
 {{
-    default corrected;
+    default limited 0.5;
 }}
 
 wallDist
@@ -676,8 +679,10 @@ relaxationFactors
 
 def fv_solution_compressible(convergence_residual: float, steady: bool) -> str:
     algorithm = "SIMPLE" if steady else "PIMPLE"
-    consistent_line = "    consistent      yes;\n" if steady else ""
     residual_block = f"""
+    pRefCell        0;
+    pRefValue       0;
+
     residualControl
     {{
         p               {convergence_residual:.3g};
@@ -685,7 +690,7 @@ def fv_solution_compressible(convergence_residual: float, steady: bool) -> str:
         e               {convergence_residual:.3g};
         "(k|omega|nuTilda)" {convergence_residual:.3g};
     }}"""
-    pimple_extra = "" if steady else "\n    nOuterCorrectors 2;\n    nCorrectors      1;\n    nNonOrthogonalCorrectors 1;"
+    pimple_extra = "" if steady else "\n    nOuterCorrectors 2;\n    nCorrectors      2;\n    nNonOrthogonalCorrectors 1;"
     final_entries = ""
     if not steady:
         final_entries = """
@@ -693,7 +698,13 @@ def fv_solution_compressible(convergence_residual: float, steady: bool) -> str:
     "(p|rho)Final"
     {
         solver          GAMG;
-        smoother        GaussSeidel;
+        smoother        symGaussSeidel;
+        agglomerator    faceAreaPair;
+        mergeLevels     1;
+        nCellsInCoarsestLevel 100;
+        cacheAgglomeration true;
+        scaleCorrection no;
+        directSolveCoarsest true;
         tolerance       1e-7;
         relTol          0;
     }
@@ -701,26 +712,64 @@ def fv_solution_compressible(convergence_residual: float, steady: bool) -> str:
     "(U|e|k|omega|nuTilda)Final"
     {
         solver          smoothSolver;
-        smoother        GaussSeidel;
+        smoother        symGaussSeidel;
         tolerance       1e-8;
         relTol          0;
     }"""
+    relax_block = (
+        """relaxationFactors
+{
+    fields
+    {
+        p               0.2;
+        rho             0.2;
+    }
+    equations
+    {
+        U               0.5;
+        e               0.5;
+        k               0.5;
+        omega           0.5;
+        nuTilda         0.5;
+    }
+}"""
+        if steady
+        else """relaxationFactors
+{
+    fields
+    {
+        "(p|rho)"       0.3;
+        "(p|rho)Final"  1;
+    }
+    equations
+    {
+        "(U|e|k|omega|nuTilda)" 0.7;
+        "(U|e|k|omega|nuTilda)Final" 1;
+    }
+}"""
+    )
     return f"""{_header("dictionary", "fvSolution")}
 solvers
 {{
     "(p|rho)"
     {{
         solver          GAMG;
-        smoother        GaussSeidel;
-        tolerance       1e-7;
-        relTol          0.1;
+        smoother        symGaussSeidel;
+        agglomerator    faceAreaPair;
+        mergeLevels     1;
+        nCellsInCoarsestLevel 100;
+        cacheAgglomeration true;
+        scaleCorrection no;
+        directSolveCoarsest true;
+        tolerance       1e-6;
+        relTol          0.05;
     }}
 
     "(U|e|k|omega|nuTilda)"
     {{
         solver          smoothSolver;
-        smoother        GaussSeidel;
-        tolerance       1e-8;
+        smoother        symGaussSeidel;
+        tolerance       1e-7;
         relTol          0.1;
     }}{final_entries}
 }}
@@ -728,20 +777,10 @@ solvers
 {algorithm}
 {{
     nNonOrthogonalCorrectors 1;
-{consistent_line}{pimple_extra}{residual_block}
+{pimple_extra}{residual_block}
 }}
 
-relaxationFactors
-{{
-    equations
-    {{
-        U               0.7;
-        e               0.7;
-        k               0.7;
-        omega           0.7;
-        nuTilda         0.7;
-    }}
-}}
+{relax_block}
 """
 
 
@@ -898,9 +937,30 @@ boundaryField
 
 
 def p_field_compressible(
-    static_pressure: float, wall_patches: list[str], symmetry_planes: tuple[SymmetryPlane, ...] = ()
+    static_pressure: float,
+    wall_patches: list[str],
+    symmetry_planes: tuple[SymmetryPlane, ...] = (),
+    supersonic: bool = False,
 ) -> str:
     walls = _wall_patches_block(wall_patches, "type zeroGradient;", "")
+    if supersonic:
+        far_field = (
+            "    farField\n"
+            "    {\n"
+            "        type        inletOutlet;\n"
+            f"        inletValue  uniform {static_pressure:.6g};\n"
+            f"        value       uniform {static_pressure:.6g};\n"
+            "    }"
+        )
+    else:
+        far_field = (
+            "    farField\n"
+            "    {\n"
+            "        type        outletInlet;\n"
+            f"        outletValue uniform {static_pressure:.6g};\n"
+            f"        value       uniform {static_pressure:.6g};\n"
+            "    }"
+        )
     return f"""{_header("volScalarField", "p")}
 dimensions [1 -1 -2 0 0 0 0];
 internalField uniform {static_pressure:.6g};
@@ -908,10 +968,26 @@ internalField uniform {static_pressure:.6g};
 boundaryField
 {{
 {walls}
+{_symmetry_block(symmetry_planes)}{far_field}
+}}
+"""
+
+
+def alphat_field(wall_patches: list[str], symmetry_planes: tuple[SymmetryPlane, ...] = ()) -> str:
+    walls = _wall_patches_block(
+        wall_patches, "type compressible::alphatJayatillekeWallFunction;", "Prt 0.85;\n        value uniform 0;"
+    )
+    return f"""{_header("volScalarField", "alphat")}
+dimensions [1 -1 -1 0 0 0 0];
+internalField uniform 0;
+
+boundaryField
+{{
+{walls}
 {_symmetry_block(symmetry_planes)}    farField
     {{
-        type freestreamPressure;
-        freestreamValue uniform {static_pressure:.6g};
+        type calculated;
+        value uniform 0;
     }}
 }}
 """
