@@ -57,7 +57,7 @@ def _collect_e2e_artifacts(case_dir: Path, artifacts_dir: Path) -> None:
 
 
 def _run_failure_diagnostic(case_root: Path, execution: DockerExecutionBackend, artifacts_dir: Path) -> None:
-    """Probe failed run_dir and mesh_dir inside Docker to isolate mesh/solver discrepancy."""
+    """Isolate why run_dir checkMesh differs from mesh_dir checkMesh inside Docker."""
     run_dirs = sorted(case_root.glob("run_*"))
     mesh_dir = case_root / "mesh"
     if not run_dirs or not mesh_dir.is_dir():
@@ -65,15 +65,19 @@ def _run_failure_diagnostic(case_root: Path, execution: DockerExecutionBackend, 
     run_dir = run_dirs[0]
     probe_script = (
         f"source {execution.settings.openfoam_bashrc} && "
-        "ls -la /mesh/constant/polyMesh /case/constant/polyMesh > /case/log.diag_diff 2>&1; "
-        "diff -rq /mesh/constant/polyMesh /case/constant/polyMesh >> /case/log.diag_diff 2>&1 || true; "
-        "head -n 30 /case/constant/polyMesh/points >> /case/log.diag_diff 2>&1 || true; "
-        "cd /mesh && checkMesh -allGeometry -allTopology > /case/log.diag_mesh_all 2>&1 || true; "
-        "cd /case && checkMesh > /case/log.diag_case_plain 2>&1 || true; "
+        "{ "
+        "echo '=== ls /mesh /case ==='; ls -la /mesh /case /case/0 /case/constant /case/system; "
+        "echo '=== sha256sum ==='; sha256sum /mesh/constant/polyMesh/* /case/constant/polyMesh/*; "
+        "echo '=== checkMesh /mesh ==='; (cd /mesh && checkMesh -allGeometry -allTopology | head -n 55); "
+        "echo '=== checkMesh /case ==='; (cd /case && checkMesh | head -n 55); "
+        "echo '=== cp -a /mesh + simpleFoam ==='; "
+        "rm -rf /tmp/probe && cp -a /mesh /tmp/probe && cp -a /case/0 /tmp/probe/0 && "
+        "cp -a /case/constant/transportProperties /case/constant/turbulenceProperties /tmp/probe/constant/ && "
+        "cp -a /case/system/controlDict /case/system/fvSchemes /case/system/fvSolution /tmp/probe/system/ && "
+        "cd /tmp/probe && checkMesh | tail -n 30 && "
         "foamDictionary system/controlDict -entry endTime -set 3 && "
-        "foamDictionary system/fvSolution -entry solvers.Phi -set '{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-6; relTol 0.05; }' && "
-        "potentialFoam -writephi > /case/log.diag_potential 2>&1 && "
-        "simpleFoam > /case/log.diag_after_pot 2>&1 || true"
+        "(simpleFoam 2>&1 | tail -n 40); "
+        "} > /case/log.diag_full 2>&1 || true"
     )
     cmd = [
         "docker", "run", "--rm",
@@ -85,11 +89,9 @@ def _run_failure_diagnostic(case_root: Path, execution: DockerExecutionBackend, 
     diag = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     parts = [f"returncode={diag.returncode}\n{diag.stdout}\n{diag.stderr}"]
-    for name in ("log.diag_diff", "log.diag_mesh_all", "log.diag_case_plain", "log.diag_potential", "log.diag_after_pot"):
-        p = run_dir / name
-        if p.is_file():
-            lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
-            parts.append(f"=== {name} ===\n" + "\n".join(lines[-80:]))
+    diag_full = run_dir / "log.diag_full"
+    if diag_full.is_file():
+        parts.append(diag_full.read_text(encoding="utf-8", errors="ignore"))
     (artifacts_dir / "diagnostic.log").write_text("\n".join(parts), encoding="utf-8")
 
 
