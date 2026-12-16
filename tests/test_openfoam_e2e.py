@@ -56,6 +56,34 @@ def _collect_e2e_artifacts(case_dir: Path, artifacts_dir: Path) -> None:
     (artifacts_dir / "force.dat").write_text("\n".join(force_lines) + "\n", encoding="utf-8")
 
 
+def _run_failure_diagnostic(case_root: Path, execution: DockerExecutionBackend, artifacts_dir: Path) -> None:
+    """Probe failed run_dir with smoothSolver and potentialFoam inside Docker for diagnosis."""
+    run_dirs = sorted(case_root.glob("run_*"))
+    if not run_dirs:
+        return
+    run_dir = run_dirs[0]
+    probe_script = (
+        f"source {execution.settings.openfoam_bashrc} && cd /case && "
+        "checkMesh -allGeometry -allTopology > log.diag_checkMesh 2>&1 || true; "
+        "foamDictionary system/controlDict -entry endTime -set 3 && "
+        "foamDictionary system/fvSolution -entry solvers.p.solver -set smoothSolver && "
+        "foamDictionary system/fvSolution -entry solvers.p.smoother -set symGaussSeidel && "
+        "simpleFoam > log.diag_smooth 2>&1 || true; "
+        "foamDictionary system/fvSolution -entry solvers.Phi -set '{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-6; relTol 0.05; }' && "
+        "potentialFoam -writephi > log.diag_potential 2>&1 || true"
+    )
+    cmd = ["docker", "run", "--rm", "-v", f"{run_dir.resolve()}:/case", execution.settings.image, "bash", "-lc", probe_script]
+    diag = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+    parts = [f"returncode={diag.returncode}\n{diag.stdout}\n{diag.stderr}"]
+    for name in ("log.diag_checkMesh", "log.diag_smooth", "log.diag_potential"):
+        p = run_dir / name
+        if p.is_file():
+            lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
+            parts.append(f"=== {name} ===\n" + "\n".join(lines[-80:]))
+    (artifacts_dir / "diagnostic.log").write_text("\n".join(parts), encoding="utf-8")
+
+
 def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
     """Generate a default rocket case, mesh and solve in OpenFOAM v2412 Docker, and verify forces."""
     solver_name = os.environ.get("ROCKETCFD_E2E_SOLVER", "simpleFoam").strip() or "simpleFoam"
@@ -113,6 +141,9 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
         forces_path = find_forces_file(case_res.case_dir)
         total_f, press_f, visc_f = parse_force_components(forces_path)
         assert np.allclose(total_f, press_f + visc_f, rtol=1e-6, atol=1e-9)
+    except Exception:
+        _run_failure_diagnostic(case_root, execution, artifacts_dir)
+        raise
     finally:
         artifacts_dir.mkdir(parents=True, exist_ok=True)
         (artifacts_dir / "runner_output.log").write_text("\n".join(logs) + "\n", encoding="utf-8")

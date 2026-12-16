@@ -626,9 +626,10 @@ solvers
         smoother        symGaussSeidel;
         agglomerator    faceAreaPair;
         mergeLevels     1;
-        nCellsInCoarsestLevel 50;
+        nCellsInCoarsestLevel 100;
         cacheAgglomeration true;
         scaleCorrection no;
+        directSolveCoarsest true;
         tolerance       1e-6;
         relTol          0.05;
     }}

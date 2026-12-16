@@ -259,6 +259,7 @@ def test_fv_solution_incompressible_uses_gamg_and_pressure_relaxation() -> None:
     text = templates.fv_solution_incompressible(1e-4)
     assert "solver          GAMG;" in text
     assert "scaleCorrection no;" in text
+    assert "directSolveCoarsest true;" in text
     assert "pRefCell        0;" in text
     assert "consistent" not in text
     assert "p               0.2;" in text
