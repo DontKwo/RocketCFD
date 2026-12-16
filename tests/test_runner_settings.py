@@ -56,6 +56,7 @@ def test_wsl_command_quotes_bashrc_with_spaces(monkeypatch: pytest.MonkeyPatch, 
         captured_cmds.append(cmd)
 
     monkeypatch.setattr(runner, "stream_process", _fake_stream)
+    monkeypatch.setattr(runner, "to_wsl_path", lambda path: f"/mnt/d/cases/{Path(path).name}")
     spaced_bashrc = "/opt/openfoam install/v2412/etc/bashrc"
     wsl_cfg = WslSettings(distro="Ubuntu-24.04", openfoam_bashrc=spaced_bashrc, case_root=tmp_path)
     runner.run_commands(["blockMesh"], tmp_path, wsl_cfg, lambda _line: None)

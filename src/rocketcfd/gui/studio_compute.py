@@ -20,6 +20,8 @@ from rocketcfd.atmosphere import us_standard_atmosphere
 from rocketcfd.flow import FlowCondition
 from rocketcfd.gas import speed_of_sound, sutherland_viscosity
 from rocketcfd.geometry import (
+    BREP_EXTENSIONS,
+    MESH_EXTENSIONS,
     PanelMesh,
     brep_backend_available,
     frontal_area,
@@ -393,16 +395,33 @@ def import_cad_payload(payload: dict[str, Any]) -> tuple[dict[str, Any], PanelMe
         try:
             if isinstance(file_b64, str) and file_b64.strip():
                 raw_bytes = base64.b64decode(file_b64.split(",")[-1])
-                ext = Path(file_name).suffix.lower() or ".stl"
+                raw_ext = Path(file_name).suffix.lower() or ".stl"
+                allowed_exts = tuple(sorted(MESH_EXTENSIONS | BREP_EXTENSIONS))
+                safe_ext = next((item for item in allowed_exts if item == raw_ext), None)
+                if safe_ext is None:
+                    raise ValueError(f"Unsupported 3D model format: {raw_ext}")
                 with tempfile.TemporaryDirectory() as tmp_dir:
-                    tmp_model = Path(tmp_dir) / f"upload{ext}"
+                    tmp_model = Path(tmp_dir) / f"upload{safe_ext}"
                     tmp_model.write_bytes(raw_bytes)
                     loaded = load_model(tmp_model)
             else:
                 raw_path = str(payload.get("filePath", "")).strip()
                 if not raw_path:
                     raise ValueError("Provide an STL/OBJ/STEP file upload or local file path.")
-                model_path = Path(raw_path).expanduser()
+                candidate_path = Path(raw_path).expanduser().resolve()
+                allowed_roots = (
+                    str(Path(tempfile.gettempdir()).resolve()),
+                    str(Path.home().resolve()),
+                    str(user_data_dir().resolve()),
+                    str(Path.cwd().resolve()),
+                )
+                candidate_str = os.path.normpath(str(candidate_path))
+                if not any(
+                    candidate_str == os.path.normpath(root) or candidate_str.startswith(os.path.normpath(root) + os.sep)
+                    for root in allowed_roots
+                ):
+                    raise ValueError("Provide an STL/OBJ/STEP file upload or a path under home, workspace, or temp.")
+                model_path = Path(candidate_str)
                 if not model_path.is_file():
                     raise ValueError(f"Model file not found: {model_path}")
                 file_name = model_path.name

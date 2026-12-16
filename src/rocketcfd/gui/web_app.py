@@ -216,14 +216,21 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Export archive not found."})
                 return
             exports_root = (user_data_dir() / "exports").resolve()
-            candidate = (exports_root / file_name).resolve()
-            if not candidate.is_relative_to(exports_root) or not candidate.is_file():
+            if not exports_root.is_dir():
                 self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Export archive not found."})
                 return
-            content = candidate.read_bytes()
+            served = next(
+                (entry for entry in exports_root.iterdir() if entry.name == file_name and entry.is_file()),
+                None,
+            )
+            if served is None:
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Export archive not found."})
+                return
+            header_name = "".join(ch for ch in served.name if ch.isalnum() or ch in "_.-")
+            content = served.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Disposition", f'attachment; filename="{file_name}"')
+            self.send_header("Content-Disposition", f'attachment; filename="{header_name}"')
             self.send_header("Content-Length", str(len(content)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
