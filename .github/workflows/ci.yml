@@ -225,7 +225,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-dist
-          find artifacts -type f -exec cp {} release-dist/ \;
+          find artifacts -maxdepth 2 -type f -name 'RocketCFD-*' -exec cp {} release-dist/ \;
       - name: Checksums
         shell: bash
         run: |

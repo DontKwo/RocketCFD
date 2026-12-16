@@ -36,6 +36,22 @@ _SOLVER_MATRIX: dict[str, tuple[float, int, float]] = {
 }
 
 
+def _collect_e2e_artifacts(case_dir: Path, artifacts_dir: Path) -> None:
+    """Copy solver logs, polyMesh boundary summary, and force.dat lines for inspection."""
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+    for log_file in sorted(case_dir.glob("log.*")):
+        shutil.copy2(log_file, artifacts_dir / log_file.name)
+    boundary_file = case_dir / "constant" / "polyMesh" / "boundary"
+    if boundary_file.is_file():
+        shutil.copy2(boundary_file, artifacts_dir / "polyMesh_boundary")
+    try:
+        forces_path = find_forces_file(case_dir)
+    except FileNotFoundError:
+        return
+    force_lines = forces_path.read_text(encoding="utf-8", errors="ignore").splitlines()[:12]
+    (artifacts_dir / "force.dat").write_text("\n".join(force_lines) + "\n", encoding="utf-8")
+
+
 def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
     """Generate a default rocket case, mesh and solve in OpenFOAM v2412 Docker, and verify forces."""
     solver_name = os.environ.get("ROCKETCFD_E2E_SOLVER", "simpleFoam").strip() or "simpleFoam"
@@ -66,39 +82,51 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
     case_root = tmp_path / "e2e_cases"
     execution = DockerExecutionBackend(DockerSettings(case_root=case_root))
     logs: list[str] = []
-
-    results = run_openfoam_sweep(
-        panel_mesh=panel,
-        conditions=[condition],
-        moment_ref=np.zeros(3),
-        ground_plane=None,
-        mesh_settings=mesh_cfg,
-        solver_settings=solver_cfg,
-        execution=execution,
-        reference_area=None,
-        reference_length=None,
-        on_log=logs.append,
-        on_progress=lambda _d, _t: None,
-        model_name="rocket",
-    )
-    assert len(results) == 1
-    case_res = results[0]
-    cd = float(case_res.coefficients.cd)
-    assert math.isfinite(cd)
-    assert 0.05 < cd < 3.0
-
-    forces_path = find_forces_file(case_res.case_dir)
-    total_f, press_f, visc_f = parse_force_components(forces_path)
-    assert np.allclose(total_f, press_f + visc_f, rtol=1e-6, atol=1e-9)
-
     artifacts_dir = Path(__file__).resolve().parents[1] / "e2e-artifacts" / solver_name
-    artifacts_dir.mkdir(parents=True, exist_ok=True)
+    case_res = None
+
+    try:
+        results = run_openfoam_sweep(
+            panel_mesh=panel,
+            conditions=[condition],
+            moment_ref=np.zeros(3),
+            ground_plane=None,
+            mesh_settings=mesh_cfg,
+            solver_settings=solver_cfg,
+            execution=execution,
+            reference_area=None,
+            reference_length=None,
+            on_log=logs.append,
+            on_progress=lambda _d, _t: None,
+            model_name="rocket",
+        )
+        assert len(results) == 1
+        case_res = results[0]
+        cd = float(case_res.coefficients.cd)
+        assert math.isfinite(cd)
+        assert 0.05 < cd < 3.0, f"Unexpected cd={cd}, force={case_res.force.tolist()}"
+
+        forces_path = find_forces_file(case_res.case_dir)
+        total_f, press_f, visc_f = parse_force_components(forces_path)
+        assert np.allclose(total_f, press_f + visc_f, rtol=1e-6, atol=1e-9)
+    finally:
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        (artifacts_dir / "runner_output.log").write_text("\n".join(logs) + "\n", encoding="utf-8")
+        mesh_dir = case_root / "mesh"
+        if mesh_dir.is_dir():
+            _collect_e2e_artifacts(mesh_dir, artifacts_dir / "mesh")
+        if case_res is not None:
+            _collect_e2e_artifacts(case_res.case_dir, artifacts_dir)
+        else:
+            for run_dir in sorted(case_root.glob("run_*")):
+                _collect_e2e_artifacts(run_dir, artifacts_dir)
+
     cell_count = None
     final_residuals: dict[str, float] = {}
-    for log_file in sorted(case_res.case_dir.glob("log.*")):
+    log_sources = list(sorted((case_root / "mesh").glob("log.*"))) + list(sorted(case_res.case_dir.glob("log.*")))
+    for log_file in log_sources:
         text = log_file.read_text(encoding="utf-8", errors="ignore")
         assert "FOAM FATAL" not in text, f"FOAM FATAL found in {log_file.name}"
-        shutil.copy2(log_file, artifacts_dir / log_file.name)
         if log_file.name == f"log.{solver_name}":
             hist = parse_residual_history(log_file)
             final_residuals = {field: float(vals[-1]) for field, (_t, vals) in sorted(hist.items()) if len(vals) > 0}
@@ -108,9 +136,6 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
                     tokens = line.strip().split()
                     if len(tokens) >= 2 and tokens[1].isdigit():
                         cell_count = int(tokens[1])
-
-    force_lines = forces_path.read_text(encoding="utf-8", errors="ignore").splitlines()[:12]
-    (artifacts_dir / "force.dat").write_text("\n".join(force_lines) + "\n", encoding="utf-8")
 
     analytical = evaluate_analytical_envelope(norm_geom, condition)
     summary = {
