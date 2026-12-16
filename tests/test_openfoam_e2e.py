@@ -44,6 +44,10 @@ def _collect_e2e_artifacts(case_dir: Path, artifacts_dir: Path) -> None:
     boundary_file = case_dir / "constant" / "polyMesh" / "boundary"
     if boundary_file.is_file():
         shutil.copy2(boundary_file, artifacts_dir / "polyMesh_boundary")
+    for rel in ("0/p", "0/U", "system/fvSchemes", "system/fvSolution"):
+        src_file = case_dir / rel
+        if src_file.is_file():
+            shutil.copy2(src_file, artifacts_dir / src_file.name)
     try:
         forces_path = find_forces_file(case_dir)
     except FileNotFoundError:

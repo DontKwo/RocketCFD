@@ -888,8 +888,9 @@ boundaryField
 {walls}
 {_symmetry_block(symmetry_planes)}    farField
     {{
-        type freestreamPressure;
-        freestreamValue uniform 0;
+        type            outletInlet;
+        outletValue     uniform 0;
+        value           uniform 0;
     }}
 }}
 """
