@@ -621,10 +621,10 @@ solvers
 {{
     p
     {{
-        solver          GAMG;
-        smoother        GaussSeidel;
-        tolerance       1e-7;
-        relTol          0.1;
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-6;
+        relTol          0.05;
     }}
 
     "(U|k|omega|nuTilda)"
@@ -639,7 +639,8 @@ solvers
 SIMPLE
 {{
     nNonOrthogonalCorrectors 1;
-    consistent      yes;
+    pRefCell        0;
+    pRefValue       0;
 
     residualControl
     {{
@@ -651,6 +652,10 @@ SIMPLE
 
 relaxationFactors
 {{
+    fields
+    {{
+        p               0.3;
+    }}
     equations
     {{
         U               0.7;
