@@ -434,11 +434,19 @@ def _allowed_case_roots() -> tuple[Path, ...]:
 
 def _resolve_safe_case_dir(raw_dir: str) -> Path:
     """Resolve raw_dir within allowed local roots to block arbitrary path traversal."""
-    normalized = os.path.realpath(os.path.expanduser(raw_dir))
+    normalized = os.path.normpath(os.path.realpath(os.path.expanduser(raw_dir)))
     for root in _allowed_case_roots():
-        root_str = str(root)
-        if normalized == root_str or normalized.startswith(root_str + os.sep):
-            return Path(normalized)
+        root_str = os.path.normpath(os.path.realpath(str(root)))
+        if normalized == root_str:
+            return Path(root_str)
+        if normalized.startswith(root_str + os.sep):
+            rel = os.path.relpath(normalized, root_str)
+            rel_parts = [part for part in Path(rel).parts if part and part != "."]
+            if all(part != ".." for part in rel_parts):
+                safe_path = Path(root_str)
+                for part in rel_parts:
+                    safe_path = safe_path / part
+                return safe_path
     raise ValueError(f"Case directory must reside within home, workspace, or temp storage: {normalized}")
 
 

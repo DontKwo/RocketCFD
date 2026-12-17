@@ -189,11 +189,17 @@ def build_sample_result_payload(
     theme_name: str = "dark",
 ) -> dict[str, Any]:
     """Load and parse real OpenFOAM sample fixture results, residual logs, and analytical delta."""
-    if sample_id not in SAMPLE_DATASET_SPECS:
+    selected_key = ""
+    spec: dict[str, Any] | None = None
+    for candidate_key, candidate_spec in SAMPLE_DATASET_SPECS.items():
+        if candidate_key == sample_id:
+            selected_key = candidate_key
+            spec = candidate_spec
+            break
+    if spec is None:
         return {"ok": False, "error": f"Unknown OpenFOAM sample dataset '{sample_id}'."}
 
-    spec = SAMPLE_DATASET_SPECS[sample_id]
-    sample_dir = resolve_fixtures_dir() / sample_id
+    sample_dir = resolve_fixtures_dir() / selected_key
     if not sample_dir.is_dir():
         return {"ok": False, "error": f"Bundled OpenFOAM fixture missing: {sample_dir}"}
 
@@ -201,7 +207,7 @@ def build_sample_result_payload(
     u_vec = parse_u_field(sample_dir)
     vel_mag, alpha_deg, beta_deg = velocity_alpha_beta(u_vec)
     cond = FlowCondition(
-        name=str(meta.get("name", sample_id)),
+        name=str(meta.get("name", selected_key)),
         velocity=vel_mag,
         alpha_deg=alpha_deg,
         beta_deg=beta_deg,

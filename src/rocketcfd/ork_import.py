@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 from typing import Any
 import xml.etree.ElementTree as ET
+import xml.parsers.expat as expat
 import zipfile
 
 from rocketcfd.templates_geometry import (
@@ -87,12 +88,58 @@ def extract_ork_xml(raw_bytes: bytes) -> str:
     return decoded
 
 
+def _reject_xml_declaration(*_args: Any, **_kwargs: Any) -> None:
+    """Abort XML parsing if any DTD or entity declaration is encountered."""
+    raise ValueError("Unsafe DTD or entity declaration in OpenRocket XML.")
+
+
+def _parse_safe_xml_tree(xml_text: str) -> ET.Element:
+    """Parse XML text using expat with DTD/entity declarations forbidden."""
+    stack: list[ET.Element] = []
+    root_elem: list[ET.Element] = []
+
+    def _start_elem(name: str, attrs: dict[str, str]) -> None:
+        elem = ET.Element(name, attrs)
+        if stack:
+            stack[-1].append(elem)
+        else:
+            root_elem.append(elem)
+        stack.append(elem)
+
+    def _end_elem(_name: str) -> None:
+        if stack:
+            stack.pop()
+
+    def _char_data(data: str) -> None:
+        if not stack:
+            return
+        parent = stack[-1]
+        if len(parent) > 0:
+            last_child = parent[-1]
+            last_child.tail = (last_child.tail or "") + data
+        else:
+            parent.text = (parent.text or "") + data
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = _start_elem
+    parser.EndElementHandler = _end_elem
+    parser.CharacterDataHandler = _char_data
+    parser.StartDoctypeDeclHandler = _reject_xml_declaration
+    parser.EntityDeclHandler = _reject_xml_declaration
+    parser.UnparsedEntityDeclHandler = _reject_xml_declaration
+    parser.ExternalEntityRefHandler = _reject_xml_declaration
+    try:
+        parser.Parse(xml_text, True)
+    except expat.ExpatError as exc:
+        raise ValueError(f"Malformed OpenRocket XML: {exc}") from exc
+    if not root_elem:
+        raise ValueError("Malformed OpenRocket XML: empty document.")
+    return root_elem[0]
+
+
 def parse_ork_xml(xml_text: str) -> dict[str, Any]:
     """Parse OpenRocket XML into normalized RocketCFD geometry builder parameters."""
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError as exc:
-        raise ValueError(f"Malformed OpenRocket XML: {exc}") from exc
+    root = _parse_safe_xml_tree(xml_text)
 
     rocket_elem = root.find(".//rocket")
     name_elem = rocket_elem.find("name") if rocket_elem is not None else None
