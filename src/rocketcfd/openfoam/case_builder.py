@@ -13,7 +13,15 @@ from rocketcfd.gas import static_pressure as compute_static_pressure
 from rocketcfd.geometry import PanelMesh
 from rocketcfd.openfoam import templates
 from rocketcfd.openfoam.boundary_layer import first_layer_thickness as compute_first_layer_thickness
-from rocketcfd.openfoam.settings import GroundPlane, MeshSettings, SolverSettings, SymmetryPlane
+from rocketcfd.openfoam.settings import (
+    DIALECT_ESI,
+    DIALECT_FOUNDATION,
+    GroundPlane,
+    MeshSettings,
+    SolverSettings,
+    SymmetryPlane,
+    normalize_dialect,
+)
 from rocketcfd.solver_selection import INCOMPRESSIBLE, SUPERSONIC, SolverSelection, select_solver
 
 CMU = 0.09
@@ -25,12 +33,14 @@ def _body_bounds(panel_mesh: PanelMesh) -> tuple[float, float, float, float, flo
     return panel_mesh.bounds()
 
 
-def _write_body_stl(mesh_dir: Path, panel_mesh: PanelMesh) -> None:
-    """A plain STL (single "solid body") unless panel_mesh.face_regions is set, in which
-    case each named region becomes its own "solid <name>" block: snappyHexMesh splits a
-    multi-solid triSurfaceMesh into per-region patches, which
-    templates.snappy_hex_mesh_dict's feature_refinement argument then targets by name."""
-    path = mesh_dir / "constant" / "triSurface" / "body.stl"
+def _surface_dir_rel(dialect: str) -> str:
+    """Return surface folder inside constant/ ('geometry' for Foundation, 'triSurface' for ESI)."""
+    return "geometry" if normalize_dialect(dialect) == DIALECT_FOUNDATION else "triSurface"
+
+
+def _write_body_stl(mesh_dir: Path, panel_mesh: PanelMesh, dialect: str = DIALECT_ESI) -> None:
+    """Write body.stl under the dialect's expected constant/ surface subfolder."""
+    path = mesh_dir / "constant" / _surface_dir_rel(dialect) / "body.stl"
     if panel_mesh.face_regions is None:
         body = trimesh.Trimesh(vertices=panel_mesh.vertices, faces=panel_mesh.faces, process=False)
         body.export(str(path))
@@ -63,17 +73,14 @@ def write_mesh_case(
     symmetry_planes: tuple[SymmetryPlane, ...] = (),
     mach: float = 0.0,
     reference_condition: FlowCondition | None = None,
+    dialect: str = DIALECT_ESI,
 ) -> None:
-    """mach is the highest Mach number reached across the sweep this mesh serves (widens
-    the downstream domain for supersonic runs). reference_condition, when given and
-    mesh_settings.use_target_y_plus, sizes the first boundary-layer cell to
-    mesh_settings.target_y_plus for that condition (see openfoam.boundary_layer); the
-    mesh is still built once and shared across the whole sweep, so this uses one
-    representative condition instead of a per-condition layer size."""
-    (mesh_dir / "constant" / "triSurface").mkdir(parents=True, exist_ok=True)
+    """Write blockMeshDict, surface feature dict, snappyHexMeshDict, and body.stl for a dialect."""
+    norm_dialect = normalize_dialect(dialect)
+    (mesh_dir / "constant" / _surface_dir_rel(norm_dialect)).mkdir(parents=True, exist_ok=True)
     (mesh_dir / "system").mkdir(parents=True, exist_ok=True)
 
-    _write_body_stl(mesh_dir, panel_mesh)
+    _write_body_stl(mesh_dir, panel_mesh, dialect=norm_dialect)
 
     bounds = _body_bounds(panel_mesh)
     domain = templates.domain_bounds(bounds, mesh_settings, ground_plane, symmetry_planes, mach)
@@ -88,11 +95,14 @@ def write_mesh_case(
             mesh_settings.target_y_plus, reference_condition.velocity, reference_condition.density, viscosity, reference_length,
         )
 
-    (mesh_dir / "system" / "controlDict").write_text(templates.control_dict("simpleFoam", 1, 1))
+    (mesh_dir / "system" / "controlDict").write_text(templates.control_dict("simpleFoam", 1, 1, dialect=norm_dialect))
     (mesh_dir / "system" / "blockMeshDict").write_text(
         templates.block_mesh_dict(domain, cell_counts, ground_plane, symmetry_planes)
     )
-    (mesh_dir / "system" / "surfaceFeatureExtractDict").write_text(templates.surface_feature_extract_dict())
+    if norm_dialect == DIALECT_FOUNDATION:
+        (mesh_dir / "system" / "surfaceFeaturesDict").write_text(templates.surface_features_dict())
+    else:
+        (mesh_dir / "system" / "surfaceFeatureExtractDict").write_text(templates.surface_feature_extract_dict())
     bg_cell_size = max(bounds[1] - bounds[0], 1e-9) / max(mesh_settings.background_cell_count, 1)
     (mesh_dir / "system" / "snappyHexMeshDict").write_text(
         templates.snappy_hex_mesh_dict(
@@ -102,6 +112,7 @@ def write_mesh_case(
             mesh_settings.feature_refinement_levels,
             body_bounds=bounds,
             background_cell_size=bg_cell_size,
+            dialect=norm_dialect,
         )
     )
     (mesh_dir / "system" / "fvSchemes").write_text(templates.fv_schemes_incompressible())
@@ -166,8 +177,10 @@ def write_solver_files(
     kinematic_viscosity = viscosity / condition.density
     k0, omega0, nu_tilda0 = _turbulence_initial_values(condition, solver_settings, kinematic_viscosity, reference_length)
 
-    (run_dir / "constant" / "turbulenceProperties").write_text(
-        templates.turbulence_properties(solver_settings.turbulence_model)
+    norm_dialect = normalize_dialect(solver_settings.dialect)
+    turb_filename = "momentumTransport" if norm_dialect == DIALECT_FOUNDATION else "turbulenceProperties"
+    (run_dir / "constant" / turb_filename).write_text(
+        templates.turbulence_properties(solver_settings.turbulence_model, dialect=norm_dialect)
     )
 
     if selection.steady:
@@ -180,11 +193,15 @@ def write_solver_files(
         write_interval = end_time / 10.0
 
     if selection.regime == INCOMPRESSIBLE:
-        (run_dir / "constant" / "transportProperties").write_text(templates.transport_properties(kinematic_viscosity))
+        incomp_prop = "physicalProperties" if norm_dialect == DIALECT_FOUNDATION else "transportProperties"
+        (run_dir / "constant" / incomp_prop).write_text(
+            templates.transport_properties(kinematic_viscosity, dialect=norm_dialect)
+        )
         (run_dir / "system" / "controlDict").write_text(
             templates.control_dict(
                 selection.application, end_time, write_interval,
                 forces_patches=wall_patches, rho_inf=condition.density, cofr=moment_ref, compressible=False,
+                dialect=norm_dialect,
             )
         )
         (run_dir / "system" / "fvSchemes").write_text(templates.fv_schemes_incompressible())
@@ -194,22 +211,25 @@ def write_solver_files(
         (field_dir / "U").write_text(templates.u_field(velocity, wall_patches, symmetry_planes))
         (field_dir / "p").write_text(templates.p_field(wall_patches, symmetry_planes))
     else:
-        (run_dir / "constant" / "thermophysicalProperties").write_text(templates.thermophysical_properties())
+        comp_prop = "physicalProperties" if norm_dialect == DIALECT_FOUNDATION else "thermophysicalProperties"
+        (run_dir / "constant" / comp_prop).write_text(templates.thermophysical_properties(dialect=norm_dialect))
         pressure = compute_static_pressure(condition.density, condition.temperature)
         if selection.regime == SUPERSONIC:
             (run_dir / "system" / "controlDict").write_text(
                 templates.control_dict(
                     selection.application, end_time, write_interval,
                     forces_patches=wall_patches, cofr=moment_ref, compressible=True, transient=True,
+                    dialect=norm_dialect,
                 )
             )
             (run_dir / "system" / "fvSchemes").write_text(templates.fv_schemes_rho_central())
-            (run_dir / "system" / "fvSolution").write_text(templates.fv_solution_rho_central())
+            (run_dir / "system" / "fvSolution").write_text(templates.fv_solution_rho_central(dialect=norm_dialect))
         else:
             (run_dir / "system" / "controlDict").write_text(
                 templates.control_dict(
                     selection.application, end_time, write_interval,
                     forces_patches=wall_patches, cofr=moment_ref, compressible=True, transient=not selection.steady,
+                    dialect=norm_dialect,
                 )
             )
             (run_dir / "system" / "fvSchemes").write_text(templates.fv_schemes_compressible(selection.steady))
@@ -262,7 +282,12 @@ def write_run_case(
     time_zero_polymesh = mesh_dir / "0" / "polyMesh"
     if time_zero_polymesh.is_dir():
         shutil.copytree(time_zero_polymesh, run_dir / "constant" / "polyMesh", dirs_exist_ok=True)
-    shutil.copytree(mesh_dir / "constant" / "triSurface", run_dir / "constant" / "triSurface", dirs_exist_ok=True)
+    tri_dir = mesh_dir / "constant" / "triSurface"
+    geom_dir = mesh_dir / "constant" / "geometry"
+    if tri_dir.is_dir():
+        shutil.copytree(tri_dir, run_dir / "constant" / "triSurface", dirs_exist_ok=True)
+    if geom_dir.is_dir():
+        shutil.copytree(geom_dir, run_dir / "constant" / "geometry", dirs_exist_ok=True)
     return write_solver_files(
         run_dir, condition, solver_settings, moment_ref, ground_plane, reference_length, symmetry_planes, field_dir_name="0"
     )

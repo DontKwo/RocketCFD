@@ -110,10 +110,37 @@ def test_webview_http_endpoints_end_to_end(tmp_path: Path) -> None:
         cond = _post("/api/condition", {"altitude_m": 2500.0, "velocity_mps": 450.0, "mesh_preset": "Medium"})
         assert cond["ok"] is True
         assert cond["condition"]["solver"] == "rhoCentralFoam"
+        assert float(cond["condition"]["speedOfSoundMps"]) > 300.0
+        assert isinstance(cond["condition"].get("physics"), dict)
+
+        ork_xml = (
+            "<?xml version='1.0' encoding='utf-8'?>"
+            '<openrocket version="1.9"><rocket><name>WebOrk</name><subcomponents><stage><subcomponents>'
+            "<nosecone><shape>conical</shape><length>0.4</length><aftradius>0.05</aftradius></nosecone>"
+            "<bodytube><length>1.1</length><radius>0.05</radius></bodytube>"
+            "</subcomponents></stage></subcomponents></rocket></openrocket>"
+        )
+        ork_res = _post(
+            "/api/import_ork",
+            {"fileName": "web.ork", "fileBase64": base64.b64encode(ork_xml.encode("utf-8")).decode("ascii")},
+        )
+        assert ork_res["ok"] is True
+        assert ork_res["orkParams"]["nosecone_shape"] == "conic"
+
+        # Path-injection guard rejects arbitrary system directories outside safe roots
+        outside_req = urllib.request.Request(
+            f"{base}/api/results/import",
+            data=json.dumps({"directory": "Z:/forbidden_root_does_not_exist"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as import_err:
+            urllib.request.urlopen(outside_req, timeout=5)
+        assert import_err.value.code == 400
 
         validation_res = _post("/api/validation", {"mach": 2.0, "reynolds": 2.0e6})
         assert validation_res["ok"] is True
-        assert len(validation_res["rows"]) == 6
+        assert len(validation_res["rows"]) == 7
 
         exported = _post("/api/export_case", {"altitude_m": 1000.0, "velocity_mps": 380.0})
         assert exported["ok"] is True
@@ -131,8 +158,9 @@ def test_webview_http_endpoints_end_to_end(tmp_path: Path) -> None:
 
         sample_res = _post("/api/results/sample", {"sampleId": "supersonic_rhocentral"})
         assert sample_res["ok"] is True
-        assert len(sample_res["rows"]) == 4
-        assert len(sample_res["analyticalComparison"]["rows"]) == 4
+        assert sample_res["synthetic"] is False
+        assert len(sample_res["rows"]) >= 1
+        assert len(sample_res["analyticalComparison"]["rows"]) >= 1
         assert str(sample_res["residualsPlot"]).startswith("data:image/png;base64,")
         assert len(sample_res["mesh3d"]["cpRange"]) == 2
         assert "Mach 2.00" in str(sample_res["mesh3d"]["cpSource"])

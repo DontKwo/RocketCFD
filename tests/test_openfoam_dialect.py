@@ -1,4 +1,4 @@
-"""Tests for ESI OpenFOAM v2412 dialect naming and solver verification status."""
+"""Tests for ESI OpenFOAM v2412 and OpenFOAM Foundation v12 dialect support."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,32 +11,52 @@ from rocketcfd.gui.studio_compute import build_condition_payload
 from rocketcfd.openfoam import case_builder, runner, settings
 
 
-def test_mesh_commands_use_esi_surface_feature_extract() -> None:
-    """Confirm meshing uses ESI surfaceFeatureExtract rather than Foundation utility names."""
-    assert runner.mesh_commands() == ["blockMesh", "surfaceFeatureExtract", "snappyHexMesh -overwrite"]
+def test_mesh_commands_respect_selected_dialect() -> None:
+    """Confirm meshing uses surfaceFeatureExtract for ESI and surfaceFeatures for Foundation."""
+    assert runner.mesh_commands(settings.DIALECT_ESI) == [
+        "blockMesh",
+        "surfaceFeatureExtract",
+        "snappyHexMesh -overwrite",
+    ]
+    assert runner.mesh_commands(settings.DIALECT_FOUNDATION) == [
+        "blockMesh",
+        "surfaceFeatures",
+        "snappyHexMesh -overwrite",
+    ]
 
 
-def test_write_mesh_case_writes_surface_feature_extract_dict(tmp_path: Path) -> None:
-    """Write system/surfaceFeatureExtractDict with extractFromSurface for body.stl."""
+def test_write_mesh_case_respects_esi_and_foundation_dialects(tmp_path: Path) -> None:
+    """Write ESI triSurface/surfaceFeatureExtractDict vs Foundation geometry/surfaceFeaturesDict."""
     sphere = trimesh.creation.icosphere(radius=0.3, subdivisions=2)
-    mesh_dir = tmp_path / "mesh_esi"
-    case_builder.write_mesh_case(mesh_dir, to_panel_mesh(sphere), settings.MeshSettings())
+    panel = to_panel_mesh(sphere)
 
-    extract_path = mesh_dir / "system" / "surfaceFeatureExtractDict"
-    legacy_path = mesh_dir / "system" / "surfaceFeaturesDict"
+    esi_dir = tmp_path / "mesh_esi"
+    case_builder.write_mesh_case(esi_dir, panel, settings.MeshSettings(), dialect=settings.DIALECT_ESI)
+    assert (esi_dir / "constant" / "triSurface" / "body.stl").is_file()
+    extract_path = esi_dir / "system" / "surfaceFeatureExtractDict"
     assert extract_path.is_file()
-    assert not legacy_path.exists()
+    assert not (esi_dir / "system" / "surfaceFeaturesDict").exists()
     content = extract_path.read_text(encoding="utf-8")
     assert "extractionMethod    extractFromSurface;" in content
     assert "body.stl" in content
 
+    found_dir = tmp_path / "mesh_foundation"
+    case_builder.write_mesh_case(found_dir, panel, settings.MeshSettings(), dialect=settings.DIALECT_FOUNDATION)
+    assert (found_dir / "constant" / "geometry" / "body.stl").is_file()
+    feat_path = found_dir / "system" / "surfaceFeaturesDict"
+    assert feat_path.is_file()
+    assert 'surfaces ("body.stl");' in feat_path.read_text(encoding="utf-8")
 
-def test_openfoam_package_has_no_foundation_surface_features_name() -> None:
-    """Ensure no Python file under openfoam/ references Foundation surfaceFeatures."""
-    openfoam_dir = Path(runner.__file__).resolve().parent
-    pattern = re.compile(r"\bsurfaceFeatures\b")
-    for py_file in openfoam_dir.glob("*.py"):
-        assert pattern.search(py_file.read_text(encoding="utf-8")) is None, f"Found surfaceFeatures in {py_file}"
+
+def test_foundation_solve_commands_use_foam_run() -> None:
+    """Use foamRun for OpenFOAM Foundation v12 solver execution."""
+    cfg_esi = settings.SolverSettings(n_processors=1, dialect=settings.DIALECT_ESI)
+    cfg_found = settings.SolverSettings(n_processors=1, dialect=settings.DIALECT_FOUNDATION)
+    assert runner.solve_commands("simpleFoam", cfg_esi) == ["simpleFoam | tee log.simpleFoam"]
+    assert runner.solve_commands("simpleFoam", cfg_found) == ["foamRun | tee log.simpleFoam"]
+    assert settings.foundation_solver_module("simpleFoam") == "incompressibleFluid"
+    assert settings.foundation_solver_module("rhoSimpleFoam") == "fluid"
+    assert settings.foundation_solver_module("rhoCentralFoam") == "shockFluid"
 
 
 def test_condition_payload_reports_solver_verified_flag() -> None:

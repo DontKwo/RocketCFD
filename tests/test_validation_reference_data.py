@@ -5,6 +5,7 @@ import pytest
 
 from rocketcfd.validation.reference_data import (
     apollo_capsule_reference,
+    arcas_robin_subsonic_reference,
     cylinder_cd_reference,
     flat_plate_cf,
     naca0012_reference,
@@ -88,3 +89,12 @@ def test_full_canonical_validation_suite_cases() -> None:
     assert "cone" in case_names
     assert "naca0012" in case_names
     assert "apollo_capsule" in case_names
+
+
+def test_arcas_robin_subsonic_reference() -> None:
+    ref = arcas_robin_subsonic_reference()
+    assert ref["mach"] == pytest.approx(0.60)
+    assert ref["diameter_m"] == pytest.approx(0.0572)
+    assert ref["length_m"] == pytest.approx(1.04104)
+    assert ref["cd_base_corrected"] == pytest.approx(0.305)
+    assert ref["xcp_calibers"] == pytest.approx(13.65)

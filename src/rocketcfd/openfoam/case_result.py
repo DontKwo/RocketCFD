@@ -19,7 +19,15 @@ from rocketcfd.openfoam.coefficients import Coefficients, from_force_moment
 from rocketcfd.openfoam.execution import ExecutionBackend
 from rocketcfd.openfoam.runner import check_mesh_command, mesh_commands, solve_commands
 from rocketcfd.openfoam.results_parser import find_forces_file, parse_forces_dat, parse_forces_series, parse_u_field
-from rocketcfd.openfoam.settings import GroundPlane, MeshSettings, SolverSettings, SymmetryPlane
+from rocketcfd.openfoam.settings import (
+    DIALECT_ESI,
+    DIALECT_FOUNDATION,
+    GroundPlane,
+    MeshSettings,
+    SolverSettings,
+    SymmetryPlane,
+    normalize_dialect,
+)
 
 _METADATA_FILENAME = "case_condition.json"
 _DEFAULT_UP = (0.0, 0.0, 1.0)
@@ -261,20 +269,18 @@ def ensure_mesh(
     max_mach: float = 0.0,
     reference_condition: FlowCondition | None = None,
     use_cache: bool = True,
+    dialect: str = DIALECT_ESI,
 ) -> tuple[Path, str]:
-    """Builds (or reuses a cached) mesh-only OpenFOAM case: blockMesh/surfaceFeatureExtract/
-    snappyHexMesh plus the quality gate. Shared by run_openfoam_sweep (before solving)
-    and the GUI's standalone "preview the actual mesh" action, so both paths always use
-    the same cache key and quality gate. Returns (mesh_dir, mesh_hash); the hash is
-    reused by run_openfoam_sweep to key each condition's own cached result to this mesh."""
+    """Build or reuse a cached OpenFOAM mesh case with quality verification."""
     execution.ensure_ready(on_log)
+    norm_dialect = normalize_dialect(dialect)
     case_root = execution.case_root
     case_root.mkdir(parents=True, exist_ok=True)
     cache = CaseCache(case_root)
 
     mesh_dir = case_root / "mesh"
     mesh_hash = compute_case_hash(
-        panel_mesh.vertices, panel_mesh.faces, mesh_settings, ground_plane, symmetry_planes, max_mach, reference_condition,
+        panel_mesh.vertices, panel_mesh.faces, mesh_settings, ground_plane, symmetry_planes, max_mach, reference_condition, norm_dialect,
     )
     cached_mesh_dir = cache.lookup(f"mesh_{mesh_hash}") if use_cache else None
     if cached_mesh_dir is not None and (cached_mesh_dir / "constant" / "polyMesh").exists():
@@ -285,10 +291,11 @@ def ensure_mesh(
         shutil.rmtree(mesh_dir)
     on_log(f"Building mesh case in {mesh_dir}")
     case_builder.write_mesh_case(
-        mesh_dir, panel_mesh, mesh_settings, ground_plane, symmetry_planes, max_mach, reference_condition,
+        mesh_dir, panel_mesh, mesh_settings, ground_plane, symmetry_planes, max_mach, reference_condition, dialect=norm_dialect,
     )
-    on_log("Meshing (blockMesh, surfaceFeatureExtract, snappyHexMesh)...")
-    execution.run(mesh_commands(), mesh_dir, on_log)
+    cmds = mesh_commands(dialect=norm_dialect)
+    on_log(f"Meshing ({', '.join(cmds)})...")
+    execution.run(cmds, mesh_dir, on_log)
     on_log("Checking mesh quality (checkMesh)...")
     _check_mesh_quality(mesh_dir, mesh_settings, execution, on_log)
     cache.record(f"mesh_{mesh_hash}", mesh_dir)
@@ -330,7 +337,16 @@ def run_openfoam_sweep(
     reference_condition = max(effective_conditions, key=lambda condition: condition.velocity, default=None)
 
     mesh_dir, mesh_hash = ensure_mesh(
-        panel_mesh, ground_plane, mesh_settings, execution, on_log, symmetry_planes, max_mach, reference_condition, use_cache,
+        panel_mesh,
+        ground_plane,
+        mesh_settings,
+        execution,
+        on_log,
+        symmetry_planes,
+        max_mach,
+        reference_condition,
+        use_cache,
+        dialect=solver_settings.dialect,
     )
     case_root = execution.case_root
     cache = CaseCache(case_root)

@@ -1,0 +1,14 @@
+{
+  "name": "subsonic_simplefoam_m0.25_a2.0",
+  "velocity": 84.59194812451123,
+  "alpha_deg": 2.0,
+  "beta_deg": 0.0,
+  "density": 1.1672798027387787,
+  "temperature": 284.9,
+  "reference_area": 0.022101035949706964,
+  "reference_length": 2.14,
+  "application": "simpleFoam",
+  "mesh_cells": 86164,
+  "iterations": 80,
+  "log_file": "log.simpleFoam"
+}

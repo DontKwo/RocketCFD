@@ -21,13 +21,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout RocketCFD
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
 
@@ -93,8 +93,8 @@ jobs:
       matrix:
         solver: [simpleFoam, rhoSimpleFoam, rhoPimpleFoam, rhoCentralFoam]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
       - name: Pull OpenFOAM image
@@ -110,9 +110,45 @@ jobs:
           uv run python -m pytest -q -s -x tests/test_openfoam_e2e.py
       - name: Upload solver logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openfoam-e2e-${{ matrix.solver }}
+          path: e2e-artifacts/
+          if-no-files-found: ignore
+
+  openfoam-foundation-e2e:
+    name: OpenFOAM Foundation v12 end-to-end
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        solver: [simpleFoam, rhoCentralFoam]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - name: Pull OpenFOAM Foundation image
+        run: |
+          docker pull microfluidica/openfoam:12
+          docker run --rm microfluidica/openfoam:12 bash -lc 'ls -d /opt/openfoam*/etc/bashrc 2>/dev/null || true'
+      - name: Run Foundation case in container
+        env:
+          ROCKETCFD_E2E_DOCKER: "1"
+          ROCKETCFD_E2E_SOLVER: ${{ matrix.solver }}
+          ROCKETCFD_E2E_DIALECT: foundation
+          ROCKETCFD_E2E_IMAGE: microfluidica/openfoam:12
+          ROCKETCFD_E2E_BASHRC: /opt/openfoam12/etc/bashrc
+        run: |
+          uv sync --dev
+          uv run python -m pytest -q -s -x tests/test_openfoam_e2e.py
+      - name: Upload Foundation logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: openfoam-foundation-e2e-${{ matrix.solver }}
           path: e2e-artifacts/
           if-no-files-found: ignore
 
@@ -121,10 +157,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
 
@@ -133,32 +169,29 @@ jobs:
           uv sync --dev
           uv run python -m pytest -q
 
-      - name: Package Windows Standalone Executable and Self-Test
+      - name: Package Windows Fast-Start Bundle and Self-Test
         run: |
-          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --onefile --windowed --icon=assets/icon.ico --name RocketCFD-Windows --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static;rocketcfd/gui/static" --add-data "assets;assets" src/rocketcfd/__main__.py
-          .\build\pyi-dist\RocketCFD-Windows.exe --self-test | Out-Host
+          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --windowed --icon=assets/icon.ico --name RocketCFD-Windows --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static;rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures;rocketcfd/gui/fixtures" --add-data "assets;assets" src/rocketcfd/__main__.py
+          .\build\pyi-dist\RocketCFD-Windows\RocketCFD-Windows.exe --self-test | Out-Host
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $size = (Get-Item build\pyi-dist\RocketCFD-Windows.exe).Length
-          Write-Host "exe bytes: $size"
-          if ($size -gt 110MB) { Write-Error "RocketCFD-Windows.exe is larger than 110 MB"; exit 1 }
           mkdir -Force release-assets | Out-Null
-          Copy-Item build\pyi-dist\RocketCFD-Windows.exe release-assets\RocketCFD-Windows.exe
+          Compress-Archive -Path build\pyi-dist\RocketCFD-Windows -DestinationPath release-assets\RocketCFD-Windows.zip -Force
 
       - name: Upload Windows Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-package
-          path: release-assets/RocketCFD-Windows.exe
+          path: release-assets/RocketCFD-Windows.zip
 
   build-macos:
     needs: lint-and-test
     runs-on: macos-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
 
@@ -169,13 +202,13 @@ jobs:
 
       - name: Package macOS Bundle and Self-Test
         run: |
-          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --windowed --icon=assets/icon.ico --name RocketCFD --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "assets:assets" src/rocketcfd/__main__.py
+          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --windowed --icon=assets/icon.ico --name RocketCFD --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures:rocketcfd/gui/fixtures" --add-data "assets:assets" src/rocketcfd/__main__.py
           ./build/pyi-dist/RocketCFD.app/Contents/MacOS/RocketCFD --self-test
           mkdir -p release-assets
           (cd build/pyi-dist && zip -r ../../release-assets/RocketCFD-macOS.zip RocketCFD.app)
 
       - name: Upload macOS Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-package
           path: release-assets/RocketCFD-macOS.zip
@@ -185,10 +218,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
 
@@ -199,26 +232,26 @@ jobs:
 
       - name: Package Linux Binary and Self-Test
         run: |
-          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --onefile --name RocketCFD-Linux --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "assets:assets" src/rocketcfd/__main__.py
+          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --onefile --name RocketCFD-Linux --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures:rocketcfd/gui/fixtures" --add-data "assets:assets" src/rocketcfd/__main__.py
           chmod +x build/pyi-dist/RocketCFD-Linux
           ./build/pyi-dist/RocketCFD-Linux --self-test
           mkdir -p release-assets
           tar -czf release-assets/RocketCFD-Linux.tar.gz -C build/pyi-dist RocketCFD-Linux
 
       - name: Upload Linux Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-package
           path: release-assets/RocketCFD-Linux.tar.gz
 
   release:
-    needs: [lint-and-test, openfoam-e2e, build-windows, build-macos, build-linux]
+    needs: [lint-and-test, openfoam-e2e, openfoam-foundation-e2e, build-windows, build-macos, build-linux]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download Release Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
       - name: Collect release assets
@@ -240,11 +273,11 @@ jobs:
           output-file: release-dist/RocketCFD-sbom.spdx.json
           upload-artifact: false
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "release-dist/*"
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.lint-and-test.outputs.tag }}
           name: RocketCFD ${{ needs.lint-and-test.outputs.tag }}
@@ -262,12 +295,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
 

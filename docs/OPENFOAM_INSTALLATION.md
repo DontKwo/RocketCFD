@@ -1,8 +1,8 @@
 # OpenFOAM Installation Guide
 
-RocketCFD targets ESI OpenFOAM v2412 from openfoam.com only.
+RocketCFD supports **ESI OpenFOAM v2412+** (`openfoam.com`) and **OpenFOAM Foundation v12+** (`openfoam.org`). Choose the matching dialect under **Runner settings -> OpenFOAM Dialect** in the UI (`esi` or `foundation`).
 
-RocketCFD's geometry builder, 1976 Standard Atmosphere calculator, Mach regime selector, and OpenFOAM dictionary exporter work standalone out of the box. Install **OpenFOAM (v2412 recommended)** separately when you want RocketCFD to run live CFD meshes (`blockMesh`, `snappyHexMesh`) and solver sweeps on your machine.
+RocketCFD's geometry builder, OpenRocket `.ork` importer, 1976 Standard Atmosphere calculator, Mach regime selector, and OpenFOAM dictionary exporter work standalone out of the box. Install **OpenFOAM** separately when you want RocketCFD to run live CFD meshes (`blockMesh`, `snappyHexMesh`) and solver sweeps on your machine.
 
 ## Platform Installation Instructions
 
@@ -21,7 +21,7 @@ The recommended, native-performance OpenFOAM workflow on Windows 10/11 uses **WS
    sudo apt-get update
    sudo apt-get install -y openfoam2412-default
    ```
-3. **Verify environment path**: OpenFOAM installs under `/usr/lib/openfoam/openfoam2412`. RocketCFD auto-detects `/usr/lib/openfoam/openfoam*/etc/bashrc` inside WSL2 automatically.
+3. **Verify environment path**: ESI OpenFOAM installs under `/usr/lib/openfoam/openfoam2412` and OpenFOAM Foundation v12 installs under `/opt/openfoam12`. RocketCFD probes both `/usr/lib/openfoam/openfoam*/etc/bashrc` and `/opt/openfoam*/etc/bashrc` inside WSL2 automatically.
 
 Alternatively, you can use **Docker Desktop for Windows** with the official OpenCFD Windows Docker package when running containerized Linux solvers manually.
 

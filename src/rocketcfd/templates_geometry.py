@@ -14,7 +14,8 @@ DEFAULT_SEGMENTS = 48
 NOSECONE_CONIC = "conic"
 NOSECONE_OGIVE = "ogive"
 NOSECONE_VON_KARMAN = "von_karman"
-NOSECONE_SHAPES = (NOSECONE_CONIC, NOSECONE_OGIVE, NOSECONE_VON_KARMAN)
+NOSECONE_LV_HAACK = "lv_haack"
+NOSECONE_SHAPES = (NOSECONE_CONIC, NOSECONE_OGIVE, NOSECONE_VON_KARMAN, NOSECONE_LV_HAACK)
 
 
 def _surface_of_revolution(axial: np.ndarray, radius: np.ndarray, segments: int = DEFAULT_SEGMENTS) -> trimesh.Trimesh:
@@ -68,6 +69,10 @@ def _nosecone_profile(length: float, base_radius: float, shape: str, n_points: i
     elif shape == NOSECONE_VON_KARMAN:
         theta = np.arccos(1.0 - 2.0 * x / length)
         r = base_radius * np.sqrt((theta - np.sin(2.0 * theta) / 2.0) / np.pi)
+    elif shape == NOSECONE_LV_HAACK:
+        theta = np.arccos(1.0 - 2.0 * x / length)
+        haack_term = theta - np.sin(2.0 * theta) / 2.0 + (1.0 / 3.0) * (np.sin(theta) ** 3)
+        r = base_radius * np.sqrt(np.maximum(haack_term, 0.0) / np.pi)
     else:
         raise ValueError(f"Unknown nosecone shape '{shape}'; choose one of {NOSECONE_SHAPES}")
     r = np.clip(r, 0.0, base_radius)

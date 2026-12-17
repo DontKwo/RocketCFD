@@ -1,0 +1,14 @@
+{
+  "name": "transonic_rhopimple_m0.85_a2.0",
+  "velocity": 279.28984281342923,
+  "alpha_deg": 2.0,
+  "beta_deg": 0.0,
+  "density": 0.9091276032136805,
+  "temperature": 268.65,
+  "reference_area": 0.022101035949706964,
+  "reference_length": 2.14,
+  "application": "rhoPimpleFoam",
+  "mesh_cells": 133877,
+  "iterations": 135,
+  "log_file": "log.rhoPimpleFoam"
+}

@@ -29,17 +29,33 @@ Recorded from ESI OpenFOAM v2412 (`microfluidica/openfoam:2412`) continuous inte
 
 Any solver not listed in `VERIFIED_SOLVERS` is marked Experimental in the app until it completes a run in continuous integration.
 
+## Wind tunnel comparison (NASA TN D-4013 Arcas-Robin Short Model)
+
+Measured subsonic wind tunnel data for the four-fin Arcas-Robin Short Model (`d = 0.0572 m`, `L = 1.04104 m`, `4.71d` tangent ogive nose, `12.49d` cylinder, `1.00d` boattail to `0.65d`) from Ferris (Langley, 1967) at Mach 0.60 (`Re = 9.8e6 / m`) is compared below with the RocketCFD analytical estimate and a coarse workstation `rhoSimpleFoam` check (`alpha = 2 deg`, Spalart-Allmaras, `227,575` cells):
+
+| Source | Cd | Xcp (calibers / m) | Notes |
+| :--- | :--- | :--- | :--- |
+| NASA TN D-4013 wind tunnel | 0.305 (base-corr) / 0.260 (uncorr) | 13.65 cal / 0.781 m | Sting-mounted subsonic wind tunnel data |
+| Analytical (Barrowman + DATCOM) | 0.33585 | 13.05 cal / 0.746 m | Evaluates instantaneously; within +10.1% Cd and -0.60 cal Xcp |
+| Coarse `rhoSimpleFoam` (40 iters) | 0.4237 | Not converged | Terminated at 40 iters (`p` `1.08e-3`, `Ux` `1.06e-3`, `e` `4.94e-2`); 2 mm fin lift not yet converged |
+
 ## Analytical estimates
 
-The Barrowman and DATCOM style estimates give a quick drag and centre of pressure figure for slender finned rockets at low angle of attack. The bands shown in the app are the expected agreement for that class of shape. They are not measured error bars. No band has been validated against wind tunnel data in this project.
+The Barrowman and DATCOM style estimates give a quick drag and centre of pressure figure for slender finned rockets at low angle of attack. The bands shown in the app are the expected agreement for that class of shape.
 
 ## Reference curves
 
-Sphere and cylinder drag use digitized textbook curves. The thin-airfoil lift slope and the blunt-capsule drag model are closed-form approximations, not tabulated measurements.
+Sphere and cylinder drag use digitized textbook curves. The thin-airfoil lift slope and the blunt-capsule drag model are closed-form approximations, while the Arcas-Robin entry uses published NASA TN D-4013 wind tunnel measurements.
 
-## Demo dataset
+## Bundled sample fixtures (Results tab)
 
-The demo dataset in the Results tab is synthetic: the analytical estimate multiplied by a fixed factor. It exists to show the interface. It is not solver output.
+The three sample cases in the Results tab (`subsonic_simplefoam`, `transonic_rhopimple`, `supersonic_rhocentral`) contain real OpenFOAM solver outputs generated with ESI OpenFOAM v2606 (`synthetic = false`):
+
+| Sample ID | Solver | Mach | Cells | Logged steps | CFD Cd | Key final residual |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `subsonic_simplefoam` | `simpleFoam` | 0.25 | 86,164 | 80 | 0.31391 | `p` `1.8e-5` |
+| `transonic_rhopimple` | `rhoPimpleFoam` | 0.85 | 133,877 | 135 steps | 0.89954 | `p` converged in fixture log |
+| `supersonic_rhocentral` | `rhoCentralFoam` | 2.00 | 133,877 | 23 | 0.41562 | `rhoCentralFoam` transient log |
 
 ## Related Documentation
 

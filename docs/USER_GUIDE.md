@@ -11,9 +11,11 @@ Download the standalone desktop executable from [RocketCFD Latest Releases](http
 ## 2. Geometry & CAD Import
 
 Use the **Rocket Geometry** card in the left panel:
-- **Parametric Rocket**: Configure nosecone shape (`conical`, `ogive`, `von_karman`), nose length, body length, diameter, fin count, and fin span, then click **Build Geometry**.
+- **Parametric Rocket**: Configure nosecone shape (`conic`, `ogive`, `von_karman`, `lv_haack`), nose length, body length, diameter, fin count, and fin span, then click **Build Geometry**.
 - **Import STL / OBJ / STEP**: Switch **Geometry Source** to **Import STL / OBJ / STEP**, select your mesh file, choose source **Units** (`m`, `mm`, `cm`, `in`, `ft`), set **Scale** and **Rot X / Y / Z (deg)**, and click **Import & Transform**.
-- Inspect the assembled triangle panel mesh interactively inside the **3D Viewport** tab using orbit, pan, zoom, and surface shading modes (**Modified-Newtonian Cp**, **Solid Lit Aerospace**, **Triangular Mesh Wireframe**, and **Axial Station Gradient**).
+- **Import OpenRocket (.ork)**: Switch **Geometry Source** to **Import OpenRocket (.ork)** and load a `.ork` XML/archive to populate nose, body tube, transition boattail, and trapezoidal fin dimensions automatically.
+- **Save / Open Project**: Use **Save Project** and **Open Project** in the top bar to store and reload all three control cards as `rocketcfd.project.v1` JSON.
+- Inspect the assembled triangle panel mesh interactively inside the **3D Viewport** tab using orbit (`drag` or `Arrow` keys), zoom (`scroll` or `+`/`-`), pan (`right-drag`), and surface shading modes (**Modified-Newtonian Cp**, **Solid Lit Aerospace**, **Triangular Mesh Wireframe**, and **Axial Station Gradient**).
 
 ## 3. Flight Setup & OpenFOAM Export
 
@@ -45,8 +47,20 @@ Expand **Runner settings** inside the **OpenFOAM Runner** card to configure six 
 - WSL distro (`default distro` when blank, shown when Backend is Windows WSL2)
 - Docker image (`microfluidica/openfoam:2412`, shown when Backend is Docker)
 - Case folder (`~/rocketcfd-openfoam-cases` when blank)
+- OpenFOAM Dialect (`esi` for ESI v2412+ or `foundation` for OpenFOAM Foundation v12+)
 - Turbulence model (`kOmegaSST` or `SpalartAllmaras`)
 - Max iterations (`10` to `100000`, default `1000`)
+
+Use **Mach 0.3-2.0 Drag Curve Sweep** in **OpenFOAM Runner** to auto-fill velocities from Mach `0.3` to `2.0` at the selected altitude (`alpha = 0 deg`), execute the sweep, and download `drag_curve_mach_cd.csv` automatically when finished.
+
+## Worked Example: 4-Inch Rocket at Mach 0.8
+
+1. **Rocket Geometry**: Set nosecone shape `ogive`, nose length `0.35 m`, body length `1.15 m`, diameter `0.1016 m` (`4 in`), `4` fins (`0.095 m` span, `0.18 m` root chord, `0.08 m` tip chord, `0.07 m` sweep), and boattail `0.10 m` tapering to `0.076 m` (total length `1.60 m`, frontal area `0.008107 m^2`). Click **Build Geometry**.
+2. **Flight & Solver Setup**: Set altitude `0 m` (`T = 288.15 K`, `rho = 1.2250 kg/m^3`), velocity `272.2 m/s` (`Mach 0.80`), alpha `0.0 deg`, and mesh preset `Coarse`. Click **Evaluate Solver**: RocketCFD selects transient compressible `rhoPimpleFoam` and reports an analytical transonic drag estimate of `Cd = 0.28425`.
+3. **Exported Case**: Click **Export Case** to write `0.orig/`, `constant/triSurface/body.stl`, `system/blockMeshDict`, `system/surfaceFeatureExtractDict`, `system/snappyHexMeshDict`, `system/controlDict`, `system/fvSchemes`, `system/fvSolution`, `rocketcfd_manifest.json`, `Allrun`, `Allclean`, and `case.foam`.
+4. **Timed Solver Run & Result**: Run across 4 MPI cores in WSL2 ESI OpenFOAM v2606 on a `12th Gen Intel(R) Core(TM) i5-1235U` CPU (`152,772` cells, `Mesh OK`, `flow_through_times = 0.015`):
+   - **Mesh generation** (`blockMesh`, `surfaceFeatureExtract`, 4-core `snappyHexMesh`, `reconstructParMesh`, `checkMesh`): `< 45 s` wall time.
+   - **Solver execution** (`rhoPimpleFoam`, startup transient through `7.58e-5 s`, final residuals `p = 1.26e-8`, `Ux = 3.97e-9`, `continuity = 3.60e-9`): `~312 s` CPU execution time (`force.dat` axial force `557.2 N`, startup transient `Cd = 1.514`; run `>= 2` flow-through times for converged steady drag near analytical `Cd = 0.284`).
 
 ## Related Documentation
 

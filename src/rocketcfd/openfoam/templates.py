@@ -5,7 +5,16 @@ import math
 import numpy as np
 
 from rocketcfd.gas import R_AIR, SUTHERLAND_MU_REF, SUTHERLAND_S, SUTHERLAND_T_REF
-from rocketcfd.openfoam.settings import GroundPlane, MeshSettings, SymmetryPlane, validate_domain_planes
+from rocketcfd.openfoam.settings import (
+    DIALECT_ESI,
+    DIALECT_FOUNDATION,
+    GroundPlane,
+    MeshSettings,
+    SymmetryPlane,
+    foundation_solver_module,
+    normalize_dialect,
+    validate_domain_planes,
+)
 
 Bounds = tuple[float, float, float, float, float, float]  # xmin xmax ymin ymax zmin zmax
 
@@ -203,6 +212,20 @@ body.stl
 """
 
 
+def surface_features_dict() -> str:
+    """Return OpenFOAM Foundation surfaceFeaturesDict targeting body.stl."""
+    return f"""{_header("dictionary", "surfaceFeaturesDict")}
+surfaces ("body.stl");
+includedAngle       150;
+subsetFeatures
+{{
+    nonManifoldEdges    no;
+    openEdges           yes;
+}}
+writeObj            no;
+"""
+
+
 def _refinement_regions_block(feature_refinement: dict[str, tuple[int, int]] | None) -> str:
     if not feature_refinement:
         return ""
@@ -279,13 +302,27 @@ def snappy_hex_mesh_dict(
     feature_refinement: dict[str, tuple[int, int]] | None = None,
     body_bounds: Bounds | None = None,
     background_cell_size: float | None = None,
+    dialect: str = DIALECT_ESI,
 ) -> str:
-    """first_layer_thickness, when given (from boundary_layer.first_layer_thickness), sizes
-    the boundary layer to an absolute target-y+ thickness instead of a size relative to the
-    local surface cell. feature_refinement maps a named surface region (see
-    templates_geometry.assemble_rocket_labeled) to its own (min, max) refinement level,
-    overriding the body-wide level for that region only."""
+    """Build snappyHexMeshDict for ESI or OpenFOAM Foundation releases."""
     box_geom, box_region = _near_body_refinement(body_bounds, mesh_settings, background_cell_size)
+    if normalize_dialect(dialect) == DIALECT_FOUNDATION:
+        surface_geom = (
+            "    body\n"
+            "    {\n"
+            "        type triSurfaceMesh;\n"
+            '        file "body.stl";\n'
+            "    }"
+        )
+    else:
+        surface_geom = (
+            "    body.stl\n"
+            "    {\n"
+            "        type triSurfaceMesh;\n"
+            "        name body;\n"
+            '        file "body.stl";\n'
+            "    }"
+        )
     return f"""{_header("dictionary", "snappyHexMeshDict")}
 castellatedMesh true;
 snap            true;
@@ -293,12 +330,7 @@ addLayers       true;
 
 geometry
 {{
-    body.stl
-    {{
-        type triSurfaceMesh;
-        name body;
-        file "body.stl";
-    }}{box_geom}
+{surface_geom}{box_geom}
 }}
 
 castellatedMeshControls
@@ -393,7 +425,9 @@ def control_dict(
     transient: bool = False,
     max_courant: float = 0.5,
     initial_delta_t: float = 1e-6,
+    dialect: str = DIALECT_ESI,
 ) -> str:
+    is_foundation = normalize_dialect(dialect) == DIALECT_FOUNDATION
     functions = ""
     if forces_patches is not None:
         patches_str = " ".join(forces_patches)
@@ -457,8 +491,13 @@ maxDeltaT       1;"""
         write_control = "timeStep"
         time_control = "deltaT          1;"
 
+    app_block = (
+        f"application     foamRun;\nsolver          {foundation_solver_module(application)};"
+        if is_foundation
+        else f"application     {application};"
+    )
     return f"""{_header("dictionary", "controlDict")}
-application     {application};
+{app_block}
 startFrom       startTime;
 startTime       0;
 stopAt          endTime;
@@ -543,6 +582,7 @@ divSchemes
     div(phi,e)                       {div_prefix}Gauss upwind;
     div(phi,K)                       {div_prefix}Gauss upwind;
     div(phi,Ekp)                     {div_prefix}Gauss upwind;
+    div(phi,(p|rho))                 Gauss upwind;
     div(phid,p)                      Gauss upwind;
     div(phiv,p)                      Gauss upwind;
     div(phi,k)                       {div_prefix}Gauss upwind;
@@ -796,17 +836,23 @@ solvers
 """
 
 
-def fv_solution_rho_central() -> str:
-    """Return fvSolution dictionary for rhoCentralFoam explicit density-based solves."""
+def fv_solution_rho_central(dialect: str = DIALECT_ESI) -> str:
+    """Return fvSolution dictionary for rhoCentralFoam / shockFluid supersonic solves."""
+    is_foundation = normalize_dialect(dialect) == DIALECT_FOUNDATION
+    rho_key = '"(rho|rhoU|rhoE).*"' if is_foundation else '"(rho|rhoU|rhoE)"'
+    u_key = '"U.*"' if is_foundation else "U"
+    e_key = '"e.*"' if is_foundation else "e"
+    turb_key = '"(k|omega|nuTilda).*"' if is_foundation else '"(k|omega|nuTilda)"'
+    pimple_block = "\nPIMPLE\n{}\n" if is_foundation else ""
     return f"""{_header("dictionary", "fvSolution")}
 solvers
 {{
-    "(rho|rhoU|rhoE)"
+    {rho_key}
     {{
         solver          diagonal;
     }}
 
-    U
+    {u_key}
     {{
         solver          smoothSolver;
         smoother        GaussSeidel;
@@ -815,13 +861,16 @@ solvers
         relTol          0.01;
     }}
 
-    e
+    {e_key}
     {{
-        $U;
+        solver          smoothSolver;
+        smoother        GaussSeidel;
+        nSweeps         2;
+        tolerance       1e-09;
         relTol          0.1;
     }}
 
-    "(k|omega|nuTilda)"
+    {turb_key}
     {{
         solver          smoothSolver;
         smoother        GaussSeidel;
@@ -829,7 +878,7 @@ solvers
         relTol          0.1;
     }}
 }}
-"""
+{pimple_block}"""
 
 
 def decompose_par_dict(n_processors: int) -> str:
@@ -839,17 +888,25 @@ method          scotch;
 """
 
 
-def transport_properties(kinematic_viscosity: float) -> str:
+def transport_properties(kinematic_viscosity: float, dialect: str = DIALECT_ESI) -> str:
+    """Build ESI transportProperties or Foundation incompressible physicalProperties."""
+    if normalize_dialect(dialect) == DIALECT_FOUNDATION:
+        return f"""{_header("dictionary", "physicalProperties")}
+viscosityModel  constant;
+nu              [0 2 -1 0 0 0 0] {kinematic_viscosity:.6e};
+"""
     return f"""{_header("dictionary", "transportProperties")}
 transportModel  Newtonian;
 nu              [0 2 -1 0 0 0 0] {kinematic_viscosity:.6e};
 """
 
 
-def thermophysical_properties() -> str:
-    """Calorically-perfect air: hConst thermo + Sutherland transport, valid up to the
-    tool's supersonic Mach ceiling but not for hypersonic real-gas/dissociation effects."""
-    return f"""{_header("dictionary", "thermophysicalProperties")}
+def thermophysical_properties(dialect: str = DIALECT_ESI) -> str:
+    """Calorically-perfect air: hConst thermo + Sutherland transport."""
+    is_foundation = normalize_dialect(dialect) == DIALECT_FOUNDATION
+    obj_name = "physicalProperties" if is_foundation else "thermophysicalProperties"
+    hf_key = "hf" if is_foundation else "Hf"
+    return f"""{_header("dictionary", obj_name)}
 thermoType
 {{
     type            hePsiThermo;
@@ -870,7 +927,7 @@ mixture
     thermodynamics
     {{
         Cp          1005;
-        Hf          0;
+        {hf_key}          0;
     }}
     transport
     {{
@@ -881,8 +938,20 @@ mixture
 """
 
 
-def turbulence_properties(turbulence_model: str) -> str:
+def turbulence_properties(turbulence_model: str, dialect: str = DIALECT_ESI) -> str:
+    """Build ESI turbulenceProperties or Foundation momentumTransport dictionary."""
     ras_model = "kOmegaSST" if turbulence_model == "kOmegaSST" else "SpalartAllmaras"
+    if normalize_dialect(dialect) == DIALECT_FOUNDATION:
+        return f"""{_header("dictionary", "momentumTransport")}
+simulationType RAS;
+
+RAS
+{{
+    model           {ras_model};
+    turbulence      on;
+    printCoeffs     on;
+}}
+"""
     return f"""{_header("dictionary", "turbulenceProperties")}
 simulationType RAS;
 

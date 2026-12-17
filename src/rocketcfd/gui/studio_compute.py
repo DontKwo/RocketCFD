@@ -36,15 +36,20 @@ from rocketcfd.openfoam.boundary_layer import first_layer_thickness
 from rocketcfd.openfoam.export_bundle import write_export_bundle
 from rocketcfd.openfoam.runner import find_openfoam_bashrc_native, list_wsl_distros
 from rocketcfd.openfoam.settings import (
+    DIALECT_ESI,
     MESH_PRESET_NAMES,
     MESH_PRESETS,
+    OPENFOAM_DIALECTS,
     OPENFOAM_TARGET,
     TURBULENCE_MODELS,
     VERIFIED_SOLVERS,
     SolverSettings,
     mesh_settings_for_preset,
+    normalize_dialect,
 )
+from rocketcfd.ork_import import import_ork_bytes
 from rocketcfd.paths import user_data_dir
+from rocketcfd.physics_envelope import explain_physics_regime, validate_flow_condition_envelope
 from rocketcfd.solver_selection import (
     DEFAULT_MACH_CEILING,
     HARD_MACH_LIMIT,
@@ -62,6 +67,7 @@ from rocketcfd.templates_geometry import (
 )
 from rocketcfd.validation.reference_data import (
     apollo_capsule_reference,
+    arcas_robin_subsonic_reference,
     cylinder_cd_reference,
     flat_plate_cf,
     naca0012_reference,
@@ -316,6 +322,7 @@ def build_defaults_payload() -> dict[str, Any]:
         ],
         "meshPresets": presets_info,
         "turbulenceModels": list(TURBULENCE_MODELS),
+        "openfoamDialects": list(OPENFOAM_DIALECTS),
         "defaultMaxIterations": SolverSettings().max_iterations,
         "machLimits": {"defaultCeiling": DEFAULT_MACH_CEILING, "hardLimit": HARD_MACH_LIMIT},
         "brepAvailable": brep_backend_available(),
@@ -450,6 +457,32 @@ def import_cad_payload(payload: dict[str, Any]) -> tuple[dict[str, Any], PanelMe
         return {"ok": False, "error": str(exc)}, None
 
 
+def import_ork_payload(payload: dict[str, Any]) -> tuple[dict[str, Any], PanelMesh | None]:
+    """Decode uploaded OpenRocket (.ork) file into RocketCFD geometry and panel mesh."""
+    try:
+        file_b64 = payload.get("fileBase64")
+        file_name = Path(str(payload.get("fileName", "design.ork"))).name
+        if not isinstance(file_b64, str) or not file_b64.strip():
+            raise ValueError("Select an OpenRocket (.ork) file to import.")
+        raw_bytes = base64.b64decode(file_b64.split(",")[-1])
+        ork_params = import_ork_bytes(raw_bytes)
+        theme_name = str(payload.get("theme", "dark"))
+        input_warnings: list[str] = []
+        panel, report, _assembled = _assemble_panel_mesh(ork_params, input_warnings)
+        resp = _geometry_response_from_panel(
+            panel,
+            list(report.warnings),
+            bool(report.is_manifold),
+            f"OpenRocket design ({file_name})",
+            theme_name=theme_name,
+        )
+        resp["warnings"] = input_warnings
+        resp["orkParams"] = ork_params
+        return resp, panel
+    except (ValueError, RuntimeError, OSError) as exc:
+        return {"ok": False, "error": str(exc)}, None
+
+
 def build_condition_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Evaluate atmosphere, Mach solver regime, y+ cell sizing, and regime plot."""
     cond_warnings: list[str] = []
@@ -492,6 +525,11 @@ def build_condition_payload(payload: dict[str, Any]) -> dict[str, Any]:
     except MachOutOfRangeError as exc:
         return {"ok": False, "error": str(exc)}
 
+    for env_warn in validate_flow_condition_envelope(cond):
+        if env_warn not in cond_warnings:
+            cond_warnings.append(env_warn)
+    physics_notes = explain_physics_regime(mach)
+
     palette = theme.get_chart_palette(str(payload.get("theme", "dark")))
     alts = np.linspace(0.0, 50000.0, 120)
     mach_curve = [velocity_mps / speed_of_sound(us_standard_atmosphere(float(alt)).temperature) for alt in alts]
@@ -530,6 +568,7 @@ def build_condition_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "warnings": cond_warnings,
         "condition": {
             "mach": round(mach, 4),
+            "speedOfSoundMps": round(speed_of_sound(atmo.temperature), 3),
             "solver": selection.application,
             "solverVerified": selection.application in VERIFIED_SOLVERS,
             "regime": selection.regime,
@@ -542,6 +581,7 @@ def build_condition_payload(payload: dict[str, Any]) -> dict[str, Any]:
             "reynolds": round(reynolds, 0),
             "firstLayerMeters": float(f"{y_plus_first_m:.3e}"),
             "warnings": list(selection.warnings),
+            "physics": physics_notes,
         },
         "solverPlotImage": _encode_figure_data_url(fig),
     }
@@ -565,7 +605,8 @@ def export_openfoam_case_payload(payload: dict[str, Any], active_panel: PanelMes
         mesh_cfg = mesh_settings_for_preset(preset_name)
         turb_model = str(payload.get("turbulence_model", "kOmegaSST")).strip() or "kOmegaSST"
         max_iters = max(10, int(payload.get("max_iterations", SolverSettings().max_iterations)))
-        solver_cfg = SolverSettings(turbulence_model=turb_model, max_iterations=max_iters, n_processors=1)
+        dialect = normalize_dialect(str(payload.get("dialect", DIALECT_ESI)))
+        solver_cfg = SolverSettings(turbulence_model=turb_model, max_iterations=max_iters, n_processors=1, dialect=dialect)
 
         atmo = us_standard_atmosphere(altitude_m)
         ref_cond = FlowCondition(
@@ -601,6 +642,7 @@ def build_validation_payload(payload: dict[str, Any]) -> dict[str, Any]:
     palette = theme.get_chart_palette(str(payload.get("theme", "dark")))
     naca_cl, naca_cd = naca0012_reference(min(mach_eval, 0.7), re_eval, 4.0)
     apollo_cd, apollo_cl, apollo_xcp = apollo_capsule_reference(max(mach_eval, 1.5), 10.0)
+    arcas_ref = arcas_robin_subsonic_reference()
     rows = [
         {"benchmark": "Sphere Drag (Schlichting)", "metric": "Cd", "referenceValue": round(sphere_cd_reference(re_eval), 4)},
         {"benchmark": "Circular Cylinder Cross-Flow", "metric": "Cd", "referenceValue": round(cylinder_cd_reference(re_eval), 4)},
@@ -608,6 +650,7 @@ def build_validation_payload(payload: dict[str, Any]) -> dict[str, Any]:
         {"benchmark": "NACA 0012 Airfoil (alpha=4 deg)", "metric": "Cl / Cd", "referenceValue": f"{naca_cl:.3f} / {naca_cd:.4f}"},
         {"benchmark": "10 deg Slender Cone Wave Drag", "metric": "Cd_wave", "referenceValue": round(slender_cone_wave_drag_cd(10.0, max(mach_eval, 1.4)), 4)},
         {"benchmark": "Apollo CM Supersonic (alpha=10 deg)", "metric": "Cd / Cl / Xcp/D", "referenceValue": f"{apollo_cd:.3f} / {apollo_cl:.3f} / {apollo_xcp:.2f}"},
+        {"benchmark": "Arcas-Robin Rocket (NASA TN D-4013, M=0.60)", "metric": "Cd (base-corr) / Xcp/D", "referenceValue": f"{arcas_ref['cd_base_corrected']:.3f} / {arcas_ref['xcp_calibers']:.2f}"},
     ]
 
     mach_sweep = np.linspace(1.15, 4.0, 60)

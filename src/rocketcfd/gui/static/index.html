@@ -18,7 +18,12 @@
             <p class="subtitle">3D CAD &amp; parametric rocket aerodynamics, solver regimes, and OpenFOAM automation</p>
           </div>
         </div>
-        <button type="button" class="btn-secondary" id="header.theme_toggle" data-testid="header.theme_toggle" aria-pressed="false">Light Theme</button>
+        <div class="controls-bar">
+          <button type="button" class="btn-secondary" id="project.save_btn" data-testid="project.save_btn">Save Project</button>
+          <button type="button" class="btn-secondary" id="project.open_btn" data-testid="project.open_btn">Open Project</button>
+          <input id="project.file_input" data-testid="project.file_input" type="file" accept=".json,.rcfd.json" aria-label="Open RocketCFD Project File" hidden />
+          <button type="button" class="btn-secondary" id="header.theme_toggle" data-testid="header.theme_toggle" aria-pressed="false">Light Theme</button>
+        </div>
       </div>
     </header>
 
@@ -32,6 +37,7 @@
               <select id="rocket.source_select" data-testid="rocket.source_select">
                 <option value="parametric">Parametric Rocket</option>
                 <option value="cad">Import STL / OBJ / STEP</option>
+                <option value="ork">Import OpenRocket (.ork)</option>
               </select>
             </label>
             <label class="control-group" for="rocket.nosecone_shape">
@@ -93,6 +99,14 @@
               <input id="cad.rot_z_input" type="number" onwheel="this.blur()" step="5" value="0" data-testid="cad.rot_z_input" />
             </label>
             <button type="button" class="btn-primary sidebar-span-2" id="cad.apply_btn" data-testid="cad.apply_btn">Import &amp; Transform</button>
+          </div>
+
+          <div id="orkControlsBar" class="mt-10 sidebar-grid" hidden>
+            <label class="control-group sidebar-span-2" for="ork.file_input">
+              <span>OpenRocket File (.ork)</span>
+              <input id="ork.file_input" type="file" accept=".ork,.xml" data-testid="ork.file_input" />
+            </label>
+            <button type="button" class="btn-primary sidebar-span-2" id="ork.apply_btn" data-testid="ork.apply_btn">Import OpenRocket Design</button>
           </div>
         </section>
 
@@ -162,6 +176,13 @@
                   <span>Case folder</span>
                   <input id="runner.case_root_input" type="text" placeholder="~/rocketcfd-openfoam-cases" data-testid="runner.case_root_input" />
                 </label>
+                <label class="control-group sidebar-span-2" for="runner.dialect_select">
+                  <span>OpenFOAM Dialect</span>
+                  <select id="runner.dialect_select" data-testid="runner.dialect_select">
+                    <option value="esi">ESI (openfoam.com)</option>
+                    <option value="foundation">Foundation (openfoam.org)</option>
+                  </select>
+                </label>
                 <label class="control-group" for="runner.turbulence_select">
                   <span>Turbulence model</span>
                   <select id="runner.turbulence_select" data-testid="runner.turbulence_select"></select>
@@ -172,6 +193,7 @@
                 </label>
               </div>
             </details>
+            <button type="button" class="btn-secondary sidebar-span-2" id="runner.mach_sweep_btn" data-testid="runner.mach_sweep_btn">Mach 0.3-2.0 Drag Curve Sweep</button>
             <button type="button" class="btn-primary" id="runner.start_sweep_btn" data-testid="runner.start_sweep_btn">Run Sweep</button>
             <button type="button" class="btn-secondary" id="runner.cancel_btn" data-testid="runner.cancel_btn">Cancel Job</button>
           </div>
@@ -224,9 +246,9 @@
           </label>
           <button type="button" class="btn-secondary" id="viewport.reset_btn" data-testid="viewport.reset_btn">Reset Camera</button> <!-- noqa: 67 -->
         </div>
-        <span class="muted">Drag to orbit, scroll to zoom, right-drag to pan.</span>
+        <span class="muted">Drag or arrow keys to orbit, scroll or +/- to zoom, right-drag to pan.</span>
       </div>
-      <div id="viewport3d.host" class="viewport-stage"></div>
+      <div id="viewport3d.host" class="viewport-stage" tabindex="0" role="img" aria-label="Interactive 3D view of parametric rocket (ogive nosecone, 4 fins)"></div>
       <p id="viewport.fallback_note" class="notice-warning" role="note" hidden>3D view needs WebGL, which this browser or graphics driver has turned off. Showing a 2D outline instead. Charts, case export and solver runs still work.</p>
       <div id="viewport.cp_legend" class="cp-legend-bar">
         <span id="viewport.cp_source" class="cp-legend-source">Modified-Newtonian Preview</span>
@@ -246,10 +268,10 @@
     <section id="panel.resultsView" class="card" hidden>
       <div class="controls-bar">
         <label class="control-group" for="results.sample_select">
-          <span>Demo Dataset (synthetic)</span>
+          <span>Bundled OpenFOAM Case</span>
           <select id="results.sample_select" data-testid="results.sample_select"></select>
         </label>
-        <button type="button" class="btn-primary" id="results.load_sample_btn" data-testid="results.load_sample_btn">Load Demo Dataset</button>
+        <button type="button" class="btn-primary" id="results.load_sample_btn" data-testid="results.load_sample_btn">Load OpenFOAM Sample</button>
         <label class="control-group" for="results.import_path_input">
           <span>Import Existing OpenFOAM Case Folder</span>
           <input id="results.import_path_input" type="text" placeholder="~/rocketcfd-openfoam-cases" data-testid="results.import_path_input" />

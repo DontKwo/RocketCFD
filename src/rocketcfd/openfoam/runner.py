@@ -9,8 +9,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 from rocketcfd.openfoam.paths import to_wsl_path
-from rocketcfd.openfoam.settings import NativeLinuxSettings, SolverSettings, WslSettings
+from rocketcfd.openfoam.settings import (
+    DIALECT_ESI,
+    DIALECT_FOUNDATION,
+    NativeLinuxSettings,
+    SolverSettings,
+    WslSettings,
+    normalize_dialect,
+)
 
+M_CHECK_CMD_ESI = ("blockMesh", "surfaceFeatureExtract", "snappyHexMesh -overwrite")
+M_CHECK_CMD_FOUNDATION = ("blockMesh", "surfaceFeatures", "snappyHexMesh -overwrite")
 MESH_CHECK_LOG_FILENAME = "log.checkMesh"
 
 
@@ -18,8 +27,11 @@ def solve_log_filename(application: str) -> str:
     return f"log.{application}"
 
 
-def mesh_commands() -> list[str]:
-    return ["blockMesh", "surfaceFeatureExtract", "snappyHexMesh -overwrite"]
+def mesh_commands(dialect: str = DIALECT_ESI) -> list[str]:
+    """Return ordered OpenFOAM meshing CLI commands for the selected dialect."""
+    if normalize_dialect(dialect) == DIALECT_FOUNDATION:
+        return list(M_CHECK_CMD_FOUNDATION)
+    return list(M_CHECK_CMD_ESI)
 
 
 def check_mesh_command() -> str:
@@ -27,17 +39,17 @@ def check_mesh_command() -> str:
 
 
 def solve_commands(application: str, solver_settings: SolverSettings) -> list[str]:
-    """Tees the solver's output to solve_log_filename(application) in the run directory,
-    so residual convergence can be plotted later (see results_parser.parse_residual_history)."""
+    """Tees solver output to solve_log_filename(application) for residual parsing."""
     log_name = solve_log_filename(application)
+    exe = "foamRun" if normalize_dialect(solver_settings.dialect) == DIALECT_FOUNDATION else application
     if solver_settings.n_processors > 1:
         return [
             "decomposePar",
-            f"mpirun --use-hwthread-cpus -np {solver_settings.n_processors} {application} -parallel | "
+            f"mpirun --use-hwthread-cpus -np {solver_settings.n_processors} {exe} -parallel | "
             f"tee {log_name}",
             "reconstructPar -latestTime",
         ]
-    return [f"{application} | tee {log_name}"]
+    return [f"{exe} | tee {log_name}"]
 
 
 BASHRC_CANDIDATE_GLOBS = (

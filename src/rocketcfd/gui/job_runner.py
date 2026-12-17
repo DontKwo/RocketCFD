@@ -11,6 +11,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import tempfile
 import threading
 from typing import Any
 import uuid
@@ -30,7 +31,8 @@ from rocketcfd.openfoam.execution import ExecutionBackend, NativeLinuxExecutionB
 from rocketcfd.openfoam.results_parser import parse_residual_history
 from rocketcfd.openfoam.runner import solve_log_filename, stream_process
 from rocketcfd.openfoam.safe_settings import validated_runner_setting
-from rocketcfd.openfoam.settings import SolverSettings, mesh_settings_for_preset
+from rocketcfd.openfoam.settings import DIALECT_ESI, SolverSettings, mesh_settings_for_preset, normalize_dialect
+from rocketcfd.paths import user_data_dir
 from rocketcfd.sweep import SweepAxis, build_conditions, parse_values
 from rocketcfd.validation.runner import default_validation_suite, full_canonical_validation_suite, run_validation_suite
 
@@ -215,8 +217,14 @@ class JobManager:
             turb_model = str(payload.get("turbulence_model", "kOmegaSST"))
             n_procs = max(1, int(payload.get("cores", 4)))
             max_iters = max(10, int(payload.get("max_iterations", SolverSettings().max_iterations)))
+            dialect = normalize_dialect(str(payload.get("dialect", DIALECT_ESI)))
             theme_name = str(payload.get("theme", "dark"))
-            solver_cfg = SolverSettings(turbulence_model=turb_model, n_processors=n_procs, max_iterations=max_iters)
+            solver_cfg = SolverSettings(
+                turbulence_model=turb_model,
+                n_processors=n_procs,
+                max_iterations=max_iters,
+                dialect=dialect,
+            )
         except (ValueError, RuntimeError) as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -414,6 +422,26 @@ class JobManager:
         return {"ok": True, "job": snapshot}
 
 
+def _allowed_case_roots() -> tuple[Path, ...]:
+    """Return canonical directory roots allowed for local OpenFOAM result imports."""
+    return (
+        Path.home().resolve(),
+        Path.cwd().resolve(),
+        Path(tempfile.gettempdir()).resolve(),
+        user_data_dir().resolve(),
+    )
+
+
+def _resolve_safe_case_dir(raw_dir: str) -> Path:
+    """Resolve raw_dir within allowed local roots to block arbitrary path traversal."""
+    normalized = os.path.realpath(os.path.expanduser(raw_dir))
+    for root in _allowed_case_roots():
+        root_str = str(root)
+        if normalized == root_str or normalized.startswith(root_str + os.sep):
+            return Path(normalized)
+    raise ValueError(f"Case directory must reside within home, workspace, or temp storage: {normalized}")
+
+
 def import_existing_results_payload(
     directory_str: str,
     geometry_params: dict[str, Any] | None = None,
@@ -423,8 +451,11 @@ def import_existing_results_payload(
     raw_dir = directory_str.strip()
     if not raw_dir:
         return {"ok": False, "error": "Enter a directory path containing solved OpenFOAM cases."}
-    target_path = Path(raw_dir).expanduser()
-    if not target_path.exists():
+    try:
+        target_path = _resolve_safe_case_dir(raw_dir)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    if not target_path.is_dir():
         return {"ok": False, "error": f"Case directory not found: {target_path}"}
 
     roots = find_case_roots(target_path)
