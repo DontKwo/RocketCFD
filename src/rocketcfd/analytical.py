@@ -20,6 +20,7 @@ _NOSE_XCP_FACTORS: dict[str, float] = {
     "conic": 2.0 / 3.0,
     "ogive": 0.466,
     "von_karman": 0.50,
+    "lv_haack": 0.45,
     "parabolic": 0.50,
 }
 
@@ -27,6 +28,7 @@ _NOSE_WAVE_FACTORS: dict[str, float] = {
     "conic": 1.0,
     "ogive": 0.68,
     "von_karman": 0.52,
+    "lv_haack": 0.56,
     "parabolic": 0.60,
 }
 

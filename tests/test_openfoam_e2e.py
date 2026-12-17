@@ -20,7 +20,7 @@ from rocketcfd.gui.studio_compute import _assemble_panel_mesh
 from rocketcfd.openfoam.case_result import run_openfoam_sweep
 from rocketcfd.openfoam.export_bundle import write_export_bundle
 from rocketcfd.openfoam.results_parser import find_forces_file, parse_force_components, parse_residual_history
-from rocketcfd.openfoam.settings import MESH_PRESET_NAMES, SolverSettings, mesh_settings_for_preset
+from rocketcfd.openfoam.settings import DIALECT_ESI, MESH_PRESET_NAMES, SolverSettings, mesh_settings_for_preset, normalize_dialect
 from rocketcfd.solver_selection import select_solver
 
 pytestmark = pytest.mark.skipif(
@@ -77,16 +77,21 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
     selected = select_solver(condition.mach())
     assert selected.application == solver_name
 
+    dialect = normalize_dialect(os.environ.get("ROCKETCFD_E2E_DIALECT", DIALECT_ESI))
+    image = os.environ.get("ROCKETCFD_E2E_IMAGE", "").strip() or "microfluidica/openfoam:2412"
+    bashrc = os.environ.get("ROCKETCFD_E2E_BASHRC", "").strip() or "/usr/lib/openfoam/openfoam2412/etc/bashrc"
+
     mesh_cfg = mesh_settings_for_preset(MESH_PRESET_NAMES[0])
     solver_cfg = SolverSettings(
         n_processors=1,
         max_iterations=max_iters,
         flow_through_times=flow_through,
+        dialect=dialect,
     )
     case_root = tmp_path / "e2e_cases"
-    execution = DockerExecutionBackend(DockerSettings(case_root=case_root))
+    execution = DockerExecutionBackend(DockerSettings(image=image, openfoam_bashrc=bashrc, case_root=case_root))
     logs: list[str] = []
-    artifacts_dir = Path(__file__).resolve().parents[1] / "e2e-artifacts" / solver_name
+    artifacts_dir = Path(__file__).resolve().parents[1] / "e2e-artifacts" / f"{dialect}_{solver_name}"
     case_res = None
 
     try:
@@ -127,13 +132,17 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
 
     cell_count = None
     final_residuals: dict[str, float] = {}
+    expected_log_name = "log.foamRun" if dialect == "foundation" else f"log.{solver_name}"
+    if not (case_res.case_dir / expected_log_name).is_file():
+        expected_log_name = f"log.{solver_name}"
     log_sources = list(sorted((case_root / "mesh").glob("log.*"))) + list(sorted(case_res.case_dir.glob("log.*")))
     for log_file in log_sources:
         text = log_file.read_text(encoding="utf-8", errors="ignore")
         assert "FOAM FATAL" not in text, f"FOAM FATAL found in {log_file.name}"
-        if log_file.name == f"log.{solver_name}":
+        if log_file.name in {expected_log_name, f"log.{solver_name}"}:
             hist = parse_residual_history(log_file)
-            final_residuals = {field: float(vals[-1]) for field, (_t, vals) in sorted(hist.items()) if len(vals) > 0}
+            if hist:
+                final_residuals = {field: float(vals[-1]) for field, (_t, vals) in sorted(hist.items()) if len(vals) > 0}
         if log_file.name == "log.checkMesh":
             for line in text.splitlines():
                 if "cells:" in line:
@@ -172,6 +181,7 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
     ]
     completed = subprocess.run(allrun_cmd, capture_output=True, text=True, timeout=900, check=False)
     assert completed.returncode == 0, completed.stdout + "\n" + completed.stderr
-    solver_log = bundle.case_dir / f"log.{solver_name}"
+    allrun_log_name = "log.foamRun" if dialect == "foundation" else f"log.{solver_name}"
+    solver_log = bundle.case_dir / allrun_log_name
     assert solver_log.is_file()
     assert "FOAM FATAL" not in solver_log.read_text(encoding="utf-8", errors="ignore")

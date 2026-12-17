@@ -1,0 +1,23 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+dimensions [0 1 -1 0 0 0 0];
+internalField uniform (279.119707 0 9.74707495);
+
+boundaryField
+{
+    body
+    {
+        type noSlip;
+    }
+    farField
+    {
+        type freestreamVelocity;
+        freestreamValue uniform (279.119707 0 9.74707495);
+    }
+}

@@ -8,9 +8,32 @@ from pathlib import Path
 from rocketcfd.solver_selection import DEFAULT_MACH_CEILING
 
 OPENFOAM_TARGET = "ESI OpenFOAM v2412 (openfoam.com)"
+DIALECT_ESI = "esi"
+DIALECT_FOUNDATION = "foundation"
+OPENFOAM_DIALECTS = (DIALECT_ESI, DIALECT_FOUNDATION)
 VERIFIED_SOLVERS: frozenset[str] = frozenset(
     {"simpleFoam", "rhoSimpleFoam", "rhoPimpleFoam", "rhoCentralFoam"}
 )
+
+_FOUNDATION_SOLVER_MAP: dict[str, str] = {
+    "simpleFoam": "incompressibleFluid",
+    "rhoSimpleFoam": "fluid",
+    "rhoPimpleFoam": "fluid",
+    "rhoCentralFoam": "shockFluid",
+}
+
+
+def normalize_dialect(dialect: str) -> str:
+    """Normalize and validate an OpenFOAM dialect identifier ('esi' or 'foundation')."""
+    cleaned = str(dialect or DIALECT_ESI).strip().lower()
+    if cleaned not in OPENFOAM_DIALECTS:
+        raise ValueError(f"Unknown OpenFOAM dialect '{dialect}'; choose one of {OPENFOAM_DIALECTS}")
+    return cleaned
+
+
+def foundation_solver_module(application: str) -> str:
+    """Map an ESI solver application name to its OpenFOAM Foundation v12 foamRun module."""
+    return _FOUNDATION_SOLVER_MAP.get(application, "fluid")
 
 TURBULENCE_MODELS = ("kOmegaSST", "SpalartAllmaras")
 
@@ -126,6 +149,7 @@ class SolverSettings:
     n_processors: int = field(default_factory=lambda: max(1, os.cpu_count() or 1))
     mach_ceiling: float = DEFAULT_MACH_CEILING
     flow_through_times: float = 5.0
+    dialect: str = DIALECT_ESI
 
 
 @dataclass

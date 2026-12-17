@@ -13,8 +13,6 @@ dependencies = [
     "matplotlib>=3.11.1",
     "networkx>=3.4.0",
     "numpy>=2.5.2",
-    "pint>=0.25.3",
-    "requests>=2.32.0",
     "scipy>=1.18.1",
     "shapely>=2.0.0",
     "trimesh>=5.1.0",
@@ -22,13 +20,13 @@ dependencies = [
 
 [project.optional-dependencies]
 cad = ["cadquery-ocp>=7.9.3.1.1"]
-repair = ["pymeshfix>=0.18.1", "pyvista>=0.48.4"]
+repair = ["pymeshfix>=0.18.1"]
 
 [project.scripts]
 rocketcfd = "rocketcfd:main"
 
 [build-system]
-requires = ["uv_build>=0.12.7,<0.13.0"]
+requires = ["uv_build>=0.12.7,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
@@ -36,5 +34,4 @@ dev = [
     "pyinstaller>=6.10",
     "pymeshfix>=0.18.1",
     "pytest>=9.1.1",
-    "pyvista>=0.48.4",
 ]

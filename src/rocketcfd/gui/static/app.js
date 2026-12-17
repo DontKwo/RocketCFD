@@ -9,10 +9,12 @@ const state = {
   resultsCsv: "",
   comparisonRows: [],
   resultsSynthetic: false,
+  autoExportDragCurve: false,
   lastCondition: null,
   currentJobId: null,
   pollTimer: null,
   geometrySource: "parametric",
+  extraGeom: {},
   viewer: {
     renderer: null,
     scene: null,
@@ -109,6 +111,7 @@ function saveRunnerSettings() {
       wsl_distro: (document.getElementById("runner.wsl_distro_input") || {}).value || "",
       docker_image: (document.getElementById("runner.docker_image_input") || {}).value || "",
       case_root: (document.getElementById("runner.case_root_input") || {}).value || "",
+      dialect: (document.getElementById("runner.dialect_select") || {}).value || "esi",
       turbulence_model: (document.getElementById("runner.turbulence_select") || {}).value || "",
       max_iterations: (document.getElementById("runner.iterations_input") || {}).value || ""
     };
@@ -128,6 +131,7 @@ function restoreRunnerSettings() {
       if (saved.wsl_distro) document.getElementById("runner.wsl_distro_input").value = saved.wsl_distro;
       if (saved.docker_image) document.getElementById("runner.docker_image_input").value = saved.docker_image;
       if (saved.case_root) document.getElementById("runner.case_root_input").value = saved.case_root;
+      if (saved.dialect && document.getElementById("runner.dialect_select")) document.getElementById("runner.dialect_select").value = saved.dialect;
       if (saved.turbulence_model) document.getElementById("runner.turbulence_select").value = saved.turbulence_model;
       if (saved.max_iterations) document.getElementById("runner.iterations_input").value = saved.max_iterations;
     }
@@ -199,7 +203,42 @@ function scalarColor(normVal) {
   return color;
 }
 
+function orbitViewportByKey(key) {
+  const camera = state.viewer.camera;
+  const controls = state.viewer.controls;
+  if (!camera || !controls) return false;
+  const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+  const spherical = new THREE.Spherical().setFromVector3(offset);
+  const stepRad = Math.PI / 24;
+  if (key === "ArrowLeft") spherical.theta -= stepRad;
+  else if (key === "ArrowRight") spherical.theta += stepRad;
+  else if (key === "ArrowUp") spherical.phi = Math.max(0.08, spherical.phi - stepRad);
+  else if (key === "ArrowDown") spherical.phi = Math.min(Math.PI - 0.08, spherical.phi + stepRad);
+  else if (key === "+" || key === "=") spherical.radius = Math.max(0.15, spherical.radius * 0.85);
+  else if (key === "-" || key === "_") spherical.radius = Math.min(120.0, spherical.radius * 1.18);
+  else return false;
+  offset.setFromSpherical(spherical);
+  camera.position.copy(controls.target).add(offset);
+  camera.lookAt(controls.target);
+  controls.update();
+  if (state.viewer.renderer && state.viewer.scene) {
+    state.viewer.renderer.render(state.viewer.scene, camera);
+  }
+  return true;
+}
+
+function updateViewportAriaLabel(description) {
+  const host = document.getElementById("viewport3d.host");
+  if (host) host.setAttribute("aria-label", description);
+}
+
 function ensureThreeViewport(host) {
+  if (!host.dataset.kbdBound) {
+    host.dataset.kbdBound = "1";
+    host.addEventListener("keydown", function (ev) {
+      if (orbitViewportByKey(ev.key)) ev.preventDefault();
+    });
+  }
   if (state.viewer.renderer) return true;
   const width = Math.max(host.clientWidth || 900, 320);
   const height = Math.max(host.clientHeight || 410, 260);
@@ -432,7 +471,8 @@ function update3DViewport() {
 }
 
 function currentPayload() {
-  const payload = {
+  const dialectSel = document.getElementById("runner.dialect_select");
+  const payload = Object.assign({}, state.extraGeom, {
     theme: state.theme,
     geometry_source: state.geometrySource,
     nosecone_shape: document.getElementById("rocket.nosecone_shape").value,
@@ -446,10 +486,11 @@ function currentPayload() {
     alpha_deg: readNumInput("flow.alpha_input"),
     mesh_preset: document.getElementById("flow.mesh_preset").value || "Medium",
     backend: document.getElementById("runner.backend_select").value || "wsl",
+    dialect: (dialectSel && dialectSel.value) || "esi",
     cores: Number(document.getElementById("runner.cores_input").value || 4),
     sweep_velocities: document.getElementById("runner.sweep_velocities").value || "420",
     sweep_alphas: document.getElementById("runner.sweep_alphas").value || "2.5"
-  };
+  });
   const bashrcVal = (document.getElementById("runner.bashrc_input") || {}).value || "";
   const distroVal = (document.getElementById("runner.wsl_distro_input") || {}).value || "";
   const dockerVal = (document.getElementById("runner.docker_image_input") || {}).value || "";
@@ -642,6 +683,9 @@ async function buildGeometry() {
   state.images.geometry = res.previewImage;
   state.mesh3d = res.mesh3d;
   document.getElementById("kpi.panels").textContent = String(res.metrics.panelCount);
+  const shapeVal = document.getElementById("rocket.nosecone_shape").value;
+  const finsVal = document.getElementById("rocket.fin_count").value;
+  updateViewportAriaLabel("Interactive 3D view of parametric rocket (" + shapeVal + " nosecone, " + finsVal + " fins, " + res.metrics.lengthMeters + " m long)");
   if (state.activeTab === "viewport3d") {
     update3DViewport();
   } else {
@@ -679,6 +723,51 @@ async function applyCadImport() {
   state.images.geometry = res.previewImage;
   state.mesh3d = res.mesh3d;
   document.getElementById("kpi.panels").textContent = String(res.metrics.panelCount);
+  updateViewportAriaLabel("Interactive 3D view of imported CAD geometry (" + file.name + ", " + res.metrics.panelCount + " panels)");
+  showTab("viewport3d");
+  setStatus(res.message);
+}
+
+async function applyOrkImport() {
+  const fileEl = document.getElementById("ork.file_input");
+  const file = fileEl && fileEl.files ? fileEl.files[0] : null;
+  if (!file) {
+    setStatus("Select an OpenRocket (.ork) file to import.");
+    return;
+  }
+  setStatus("Importing OpenRocket design " + file.name + "...");
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binaryStr = "";
+  for (let idx = 0; idx < bytes.length; idx++) {
+    binaryStr += String.fromCharCode(bytes[idx]);
+  }
+  const b64 = btoa(binaryStr);
+  const res = await apiPost("/api/import_ork", {
+    fileName: file.name,
+    fileBase64: b64,
+    theme: state.theme
+  });
+  const p = res.orkParams || {};
+  if (p.nosecone_shape) document.getElementById("rocket.nosecone_shape").value = p.nosecone_shape;
+  if (p.nosecone_length) document.getElementById("rocket.nosecone_length").value = p.nosecone_length;
+  if (p.body_length) document.getElementById("rocket.body_length").value = p.body_length;
+  if (p.diameter) document.getElementById("rocket.diameter").value = p.diameter;
+  if (p.fin_count) document.getElementById("rocket.fin_count").value = p.fin_count;
+  if (p.fin_span) document.getElementById("rocket.fin_span").value = p.fin_span;
+  state.extraGeom = {
+    fin_root_chord: p.fin_root_chord,
+    fin_tip_chord: p.fin_tip_chord,
+    fin_sweep: p.fin_sweep,
+    boattail_enabled: p.boattail_enabled,
+    boattail_length: p.boattail_length,
+    boattail_aft_diameter: p.boattail_aft_diameter
+  };
+  state.geometrySource = "parametric";
+  state.images.geometry = res.previewImage;
+  state.mesh3d = res.mesh3d;
+  document.getElementById("kpi.panels").textContent = String(res.metrics.panelCount);
+  updateViewportAriaLabel("Interactive 3D view of OpenRocket design (" + (p.name || file.name) + ", " + (p.fin_count || 4) + " fins)");
   showTab("viewport3d");
   setStatus(res.message);
 }
@@ -796,11 +885,112 @@ async function pollActiveJob() {
     state.pollTimer = setTimeout(pollActiveJob, 800);
   } else {
     state.pollTimer = null;
+    if (job.status === "completed" && state.autoExportDragCurve) {
+      state.autoExportDragCurve = false;
+      exportDragCurveCsv();
+    } else if (job.status !== "running") {
+      state.autoExportDragCurve = false;
+    }
     if (job.status === "failed" && /bashrc|distro/i.test(String(job.message || ""))) {
       const settingsEl = document.getElementById("runner.settings");
       if (settingsEl) settingsEl.open = true;
     }
   }
+}
+
+async function runMachSweepPreset() {
+  const condRes = await apiPost("/api/condition", currentPayload());
+  const aMps = Number((condRes.condition && condRes.condition.speedOfSoundMps) || 340.3);
+  const machPts = [0.3, 0.5, 0.7, 0.9, 1.05, 1.2, 1.5, 2.0];
+  const velocities = machPts.map(function (m) { return (m * aMps).toFixed(1); });
+  document.getElementById("runner.sweep_velocities").value = velocities.join(", ");
+  document.getElementById("runner.sweep_alphas").value = "0";
+  state.autoExportDragCurve = true;
+  await startSweepJob();
+}
+
+function buildProjectSnapshot() {
+  return {
+    schema: "rocketcfd.project.v1",
+    theme: state.theme,
+    geometry: {
+      source: document.getElementById("rocket.source_select").value,
+      nosecone_shape: document.getElementById("rocket.nosecone_shape").value,
+      nosecone_length: readNumInput("rocket.nosecone_length"),
+      body_length: readNumInput("rocket.body_length"),
+      diameter: readNumInput("rocket.diameter"),
+      fin_count: readNumInput("rocket.fin_count"),
+      fin_span: readNumInput("rocket.fin_span"),
+      cad_unit: document.getElementById("cad.unit_select").value,
+      cad_scale: readNumInput("cad.scale_input"),
+      cad_rot_x: readNumInput("cad.rot_x_input"),
+      cad_rot_y: readNumInput("cad.rot_y_input"),
+      cad_rot_z: readNumInput("cad.rot_z_input"),
+      extra: state.extraGeom
+    },
+    condition: {
+      altitude_m: readNumInput("flow.altitude_input"),
+      velocity_mps: readNumInput("flow.velocity_input"),
+      alpha_deg: readNumInput("flow.alpha_input"),
+      mesh_preset: document.getElementById("flow.mesh_preset").value
+    },
+    runner: {
+      backend: document.getElementById("runner.backend_select").value,
+      dialect: (document.getElementById("runner.dialect_select") || {}).value || "esi",
+      cores: readNumInput("runner.cores_input"),
+      sweep_velocities: document.getElementById("runner.sweep_velocities").value,
+      sweep_alphas: document.getElementById("runner.sweep_alphas").value,
+      openfoam_bashrc: document.getElementById("runner.bashrc_input").value,
+      wsl_distro: document.getElementById("runner.wsl_distro_input").value,
+      docker_image: document.getElementById("runner.docker_image_input").value,
+      case_root: document.getElementById("runner.case_root_input").value,
+      turbulence_model: document.getElementById("runner.turbulence_select").value,
+      max_iterations: readNumInput("runner.iterations_input")
+    }
+  };
+}
+
+function applyProjectSnapshot(snap) {
+  if (!snap || typeof snap !== "object" || snap.schema !== "rocketcfd.project.v1") {
+    throw new Error("Unsupported project file format (expected rocketcfd.project.v1 JSON).");
+  }
+  const g = snap.geometry || {};
+  const c = snap.condition || {};
+  const r = snap.runner || {};
+  const assign = function (id, val) {
+    const el = document.getElementById(id);
+    if (el && val !== undefined && val !== null && val !== "") el.value = String(val);
+  };
+  assign("rocket.source_select", g.source);
+  assign("rocket.nosecone_shape", g.nosecone_shape);
+  assign("rocket.nosecone_length", g.nosecone_length);
+  assign("rocket.body_length", g.body_length);
+  assign("rocket.diameter", g.diameter);
+  assign("rocket.fin_count", g.fin_count);
+  assign("rocket.fin_span", g.fin_span);
+  assign("cad.unit_select", g.cad_unit);
+  assign("cad.scale_input", g.cad_scale);
+  assign("cad.rot_x_input", g.cad_rot_x);
+  assign("cad.rot_y_input", g.cad_rot_y);
+  assign("cad.rot_z_input", g.cad_rot_z);
+  state.extraGeom = (g.extra && typeof g.extra === "object") ? g.extra : {};
+  assign("flow.altitude_input", c.altitude_m);
+  assign("flow.velocity_mps", c.velocity_mps);
+  assign("flow.alpha_input", c.alpha_deg);
+  assign("flow.mesh_preset", c.mesh_preset);
+  assign("runner.backend_select", r.backend);
+  assign("runner.dialect_select", r.dialect);
+  assign("runner.cores_input", r.cores);
+  assign("runner.sweep_velocities", r.sweep_velocities);
+  assign("runner.sweep_alphas", r.sweep_alphas);
+  assign("runner.bashrc_input", r.openfoam_bashrc);
+  assign("runner.wsl_distro_input", r.wsl_distro);
+  assign("runner.docker_image_input", r.docker_image);
+  assign("runner.case_root_input", r.case_root);
+  assign("runner.turbulence_select", r.turbulence_model);
+  assign("runner.iterations_input", r.max_iterations);
+  updateRunnerFieldVisibility();
+  saveRunnerSettings();
 }
 
 async function startSweepJob() {
@@ -928,7 +1118,7 @@ async function initializeStudio() {
     const dockerStr = env.dockerAvailable ? "Docker CLI detected" : "Docker not found";
     const ofStatus = wslList.length > 0 ? ("WSL: " + wslList.join(", ")) : env.nativeOpenFoamBashrc;
     const targetPrefix = defaults.openfoamTarget
-      ? ("Target: " + defaults.openfoamTarget + ". Foundation builds (openfoam.org) are not supported. ")
+      ? ("Target: " + defaults.openfoamTarget + " (supports ESI & Foundation openfoam.org dialects). ")
       : "";
     envEl.textContent = targetPrefix + ofStatus + " | " + dockerStr + " | STEP/IGES CAD: " + (env.brepAvailable ? "Enabled" : "STL/OBJ/PLY");
   }
@@ -986,8 +1176,8 @@ async function initializeStudio() {
   updateDragCurveButton();
 }
 
-function downloadCsvFile(content, filename) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+function downloadTextFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -996,12 +1186,38 @@ function downloadCsvFile(content, filename) {
   URL.revokeObjectURL(url);
 }
 
+function downloadCsvFile(content, filename) {
+  downloadTextFile(content, filename, "text/csv;charset=utf-8");
+}
+
+function exportDragCurveCsv() {
+  if (state.comparisonRows.length === 0 || state.resultsSynthetic) {
+    setStatus("Available after a real sweep or an imported case.");
+    return false;
+  }
+  const byMach = new Map();
+  state.comparisonRows.forEach(function (row) {
+    const mVal = Number(row.mach);
+    const aAbs = Math.abs(Number(row.alphaDeg));
+    if (!byMach.has(mVal) || aAbs < byMach.get(mVal).absAlpha) {
+      byMach.set(mVal, { mach: mVal, absAlpha: aAbs, cd: Number(row.cfdCd) });
+    }
+  });
+  const sorted = Array.from(byMach.values()).sort(function (a, b) { return a.mach - b.mach; });
+  const csvLines = sorted.map(function (entry) { return String(entry.mach) + "," + String(entry.cd); });
+  downloadCsvFile(csvLines.join("\n") + "\n", "drag_curve_mach_cd.csv");
+  setStatus("Downloaded drag_curve_mach_cd.csv (" + sorted.length + " Mach points).");
+  return true;
+}
+
 document.addEventListener("DOMContentLoaded", function () {
   applyTheme(initialTheme());
 
   document.querySelector('[data-testid="rocket.source_select"]').addEventListener("change", function (ev) {
-    const isCad = ev.target.value === "cad";
-    document.getElementById("cadControlsBar").hidden = !isCad;
+    const sourceMode = ev.target.value;
+    document.getElementById("cadControlsBar").hidden = sourceMode !== "cad";
+    const orkBar = document.getElementById("orkControlsBar");
+    if (orkBar) orkBar.hidden = sourceMode !== "ork";
   });
 
   document.querySelector('[data-testid="runner.backend_select"]').addEventListener("change", updateRunnerFieldVisibility);
@@ -1010,11 +1226,34 @@ document.addEventListener("DOMContentLoaded", function () {
     "runner.wsl_distro_input",
     "runner.docker_image_input",
     "runner.case_root_input",
+    "runner.dialect_select",
     "runner.turbulence_select",
     "runner.iterations_input"
   ].forEach(function (id) {
     const el = document.getElementById(id);
     if (el) el.addEventListener("change", saveRunnerSettings);
+  });
+
+  document.querySelector('[data-testid="project.save_btn"]').addEventListener("click", function () {
+    const jsonText = JSON.stringify(buildProjectSnapshot(), null, 2);
+    downloadTextFile(jsonText + "\n", "rocketcfd_project.json", "application/json;charset=utf-8");
+    setStatus("Saved rocketcfd_project.json (geometry, flight setup, and runner settings).");
+  });
+  document.querySelector('[data-testid="project.open_btn"]').addEventListener("click", function () {
+    const fileInput = document.getElementById("project.file_input");
+    if (fileInput) fileInput.click();
+  });
+  document.getElementById("project.file_input").addEventListener("change", async function (ev) {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      applyProjectSnapshot(JSON.parse(text));
+      await Promise.all([buildGeometry(), evaluateCondition()]);
+      setStatus("Loaded project file " + file.name + ".");
+    } catch (err) {
+      setStatus("Could not load project file: " + String(err));
+    }
   });
 
   document.querySelector('[data-testid="tabs.viewport3d_btn"]').addEventListener("click", function () { showTab("viewport3d"); });
@@ -1034,6 +1273,9 @@ document.addEventListener("DOMContentLoaded", function () {
   document.querySelector('[data-testid="cad.apply_btn"]').addEventListener("click", function () {
     withBusy("cad.apply_btn", "Importing...", applyCadImport).catch(function (err) { setStatus(String(err)); });
   });
+  document.querySelector('[data-testid="ork.apply_btn"]').addEventListener("click", function () {
+    withBusy("ork.apply_btn", "Importing .ork...", applyOrkImport).catch(function (err) { setStatus(String(err)); });
+  });
   document.querySelector('[data-testid="flow.compute_btn"]').addEventListener("click", function () {
     withBusy("flow.compute_btn", "Evaluating...", async function () {
       await evaluateCondition();
@@ -1042,6 +1284,9 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.querySelector('[data-testid="flow.export_btn"]').addEventListener("click", function () {
     withBusy("flow.export_btn", "Exporting...", exportCase).catch(function (err) { setStatus(String(err)); });
+  });
+  document.querySelector('[data-testid="runner.mach_sweep_btn"]').addEventListener("click", function () {
+    withBusy("runner.mach_sweep_btn", "Setting sweep...", runMachSweepPreset).catch(function (err) { setStatus(String(err)); });
   });
   document.querySelector('[data-testid="runner.start_sweep_btn"]').addEventListener("click", function () {
     withBusy("runner.start_sweep_btn", "Starting...", startSweepJob).catch(function (err) { setStatus(String(err)); });
@@ -1067,22 +1312,7 @@ document.addEventListener("DOMContentLoaded", function () {
     setStatus("Downloaded rocketcfd_results.csv");
   });
   document.querySelector('[data-testid="results.export_drag_curve_btn"]').addEventListener("click", function () {
-    if (state.comparisonRows.length === 0 || state.resultsSynthetic) {
-      setStatus("Available after a real sweep or an imported case.");
-      return;
-    }
-    const byMach = new Map();
-    state.comparisonRows.forEach(function (row) {
-      const mVal = Number(row.mach);
-      const aAbs = Math.abs(Number(row.alphaDeg));
-      if (!byMach.has(mVal) || aAbs < byMach.get(mVal).absAlpha) {
-        byMach.set(mVal, { mach: mVal, absAlpha: aAbs, cd: Number(row.cfdCd) });
-      }
-    });
-    const sorted = Array.from(byMach.values()).sort(function (a, b) { return a.mach - b.mach; });
-    const csvLines = sorted.map(function (entry) { return String(entry.mach) + "," + String(entry.cd); });
-    downloadCsvFile(csvLines.join("\n") + "\n", "drag_curve_mach_cd.csv");
-    setStatus("Downloaded drag_curve_mach_cd.csv (" + sorted.length + " Mach points).");
+    exportDragCurveCsv();
   });
   document.querySelector('[data-testid="validation.run_live_btn"]').addEventListener("click", function () {
     withBusy("validation.run_live_btn", "Starting...", runLiveValidation).catch(function (err) { setStatus(String(err)); });

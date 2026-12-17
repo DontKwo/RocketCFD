@@ -6,7 +6,9 @@ import pytest
 
 from rocketcfd.templates_geometry import (
     NOSECONE_CONIC,
+    NOSECONE_LV_HAACK,
     NOSECONE_OGIVE,
+    NOSECONE_SHAPES,
     NOSECONE_VON_KARMAN,
     REGION_BODY_TUBE,
     REGION_FIN,
@@ -28,8 +30,9 @@ def test_body_tube_has_expected_length_and_radius() -> None:
     assert radial_extent == pytest.approx(0.3, abs=1e-3)
 
 
-@pytest.mark.parametrize("shape", [NOSECONE_CONIC, NOSECONE_OGIVE, NOSECONE_VON_KARMAN])
+@pytest.mark.parametrize("shape", list(NOSECONE_SHAPES))
 def test_nosecone_tip_is_pointed_and_base_matches_diameter(shape: str) -> None:
+    assert NOSECONE_LV_HAACK in NOSECONE_SHAPES
     mesh = nosecone(length=0.5, base_diameter=0.2, shape=shape)
     vertices = mesh.vertices
     tip_radii = np.linalg.norm(vertices[np.isclose(vertices[:, 0], 0.0)][:, 1:], axis=1)

@@ -16,8 +16,9 @@ from rocketcfd.geometry import to_panel_mesh
 from rocketcfd.gui.studio_compute import export_openfoam_case_payload
 from rocketcfd.gui.web_app import start_server
 from rocketcfd.openfoam.export_bundle import sanitize_export_name, write_export_bundle
-from rocketcfd.openfoam.settings import MeshSettings, SolverSettings
+from rocketcfd.openfoam.settings import DIALECT_FOUNDATION, MeshSettings, SolverSettings
 from rocketcfd.paths import user_data_dir
+from rocketcfd.reproducibility import verify_manifest
 
 
 @pytest.mark.parametrize(
@@ -44,6 +45,7 @@ def test_export_bundle_layout_permissions_and_unicode_dest(
     assert (bundle.case_dir / "Allclean").is_file()
     assert (bundle.case_dir / "case.foam").is_file()
     assert (bundle.case_dir / "README.txt").is_file()
+    assert verify_manifest(bundle.case_dir / "rocketcfd_manifest.json") is True
     assert (bundle.case_dir / "0.orig" / "U").is_file()
     assert (bundle.case_dir / "constant" / "triSurface" / "body.stl").is_file()
     assert (bundle.case_dir / "system" / "surfaceFeatureExtractDict").is_file()

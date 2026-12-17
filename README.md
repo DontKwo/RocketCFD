@@ -8,7 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/DontKwo/RocketCFD?style=flat-square)](https://github.com/DontKwo/RocketCFD/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/DontKwo/RocketCFD/ci.yml?branch=main&style=flat-square)](https://github.com/DontKwo/RocketCFD/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/DontKwo/RocketCFD?style=flat-square)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational?style=flat-square)
 
-A first CFD run on a rocket usually stalls on setup: which solver fits the Mach number, how fine the mesh must be at the wall, and a dozen OpenFOAM files to write by hand. RocketCFD builds all of that from a few dimensions or an STL file, on your own computer, and shows a quick analytical drag and stability estimate beside it. Geometry, solver choice, charts and case export work with nothing else installed. Running the solver needs [OpenFOAM v2412](docs/OPENFOAM_INSTALLATION.md).
+A first CFD run on a rocket usually stalls on setup: which solver fits the Mach number, how fine the mesh must be at the wall, and a dozen OpenFOAM files to write by hand. RocketCFD builds all of that from a few dimensions, an STL/STEP file, or an OpenRocket `.ork` design, on your own computer, and shows a quick analytical drag and stability estimate beside it. Geometry, solver choice, charts and case export work with nothing else installed. Running the solver needs [ESI OpenFOAM v2412+ or Foundation v12](docs/OPENFOAM_INSTALLATION.md).
 
 ---
 
@@ -16,7 +16,7 @@ A first CFD run on a rocket usually stalls on setup: which solver fits the Mach 
 
 | Platform | Download | How to Install |
 | :--- | :--- | :--- |
-| **Windows** | [RocketCFD-Windows.exe](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Windows.exe) | [Windows Install Steps](docs/INSTALLATION.md#windows) |
+| **Windows** | [RocketCFD-Windows.zip](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Windows.zip) | [Windows Install Steps](docs/INSTALLATION.md#windows) |
 | **macOS** | [RocketCFD-macOS.zip](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-macOS.zip) | [macOS Install Steps](docs/INSTALLATION.md#macos) |
 | **Linux** | [RocketCFD-Linux.tar.gz](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Linux.tar.gz) | [Linux Install Steps](docs/INSTALLATION.md#linux) |
 
@@ -46,11 +46,12 @@ Browse release notes on [All Releases](https://github.com/DontKwo/RocketCFD/rele
 
 ## Key Features
 
-- Rocket builder with a live 3D view, plus import of your own surface mesh.
+- Rocket builder (`conic`, `ogive`, `von_karman`, `lv_haack`) with a live 3D view, plus CAD and OpenRocket `.ork` import.
 - Solver chosen by Mach number, with the first mesh layer sized for the wall resolution you pick.
-- One-click export of a complete OpenFOAM v2412 case with run and clean scripts.
+- One-click export of a complete ESI OpenFOAM v2412 or Foundation v12 case with run and clean scripts.
+- One-click Mach 0.3-2.0 drag-curve sweep and JSON project save/reload.
 - Quick drag and centre of pressure estimate (Barrowman and DATCOM style) next to every result.
-- Honest status: each solver setup is marked as proven by an automated real run or Experimental. See [Validation Status](docs/VALIDATION.md).
+- Honest status: each solver setup is marked as proven by an automated real run or Experimental, with published wind-tunnel validation. See [Validation Status](docs/VALIDATION.md).
 
 ---
 
@@ -65,14 +66,6 @@ Browse release notes on [All Releases](https://github.com/DontKwo/RocketCFD/rele
 | Writes OpenFOAM cases | Yes | No | No | No |
 
 Checked against each project's own documentation on 2026-12-15.
-
----
-
-## Roadmap
-
-- Prove the compressible solver setups in the automated container run ([#5](https://github.com/DontKwo/RocketCFD/issues/5))
-- Validate the subsonic drag estimate against a published wind tunnel case ([#7](https://github.com/DontKwo/RocketCFD/issues/7))
-- Import OpenRocket designs ([#9](https://github.com/DontKwo/RocketCFD/issues/9))
 
 ---
 

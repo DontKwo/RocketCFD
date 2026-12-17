@@ -6,8 +6,8 @@ Download the official standalone desktop executable from [RocketCFD Latest Relea
 
 ### Windows
 
-1. Download **`RocketCFD-Windows.exe`** from [Latest Releases](https://github.com/DontKwo/RocketCFD/releases/latest).
-2. Double-click the executable to launch RocketCFD Studio in its standalone app window. The first start can take up to a minute before the window appears.
+1. Download **`RocketCFD-Windows.zip`** from [Latest Releases](https://github.com/DontKwo/RocketCFD/releases/latest).
+2. Extract `RocketCFD-Windows.zip` and double-click `RocketCFD-Windows\RocketCFD-Windows.exe` to launch RocketCFD Studio in its standalone app window.
 3. If **Microsoft Defender SmartScreen** displays *"Windows protected your PC"*:
    - Click **More info**, confirm the release came from `DontKwo/RocketCFD`, and click **Run anyway** at your own discretion.
 4. Alternative unblock method: Right-click `RocketCFD-Windows.exe` -> **Properties** -> check **Unblock** under Security -> click **Apply** and **OK** -> launch normally.
@@ -40,7 +40,7 @@ Download the official standalone desktop executable from [RocketCFD Latest Relea
 Builds are not code signed yet. Each release includes a `SHA256SUMS.txt` file.
 
 ### Windows
-Run `Get-FileHash .\RocketCFD-Windows.exe -Algorithm SHA256` in PowerShell and compare the result with the matching line in `SHA256SUMS.txt`.
+Run `Get-FileHash .\RocketCFD-Windows.zip -Algorithm SHA256` in PowerShell and compare the result with the matching line in `SHA256SUMS.txt`.
 
 ### macOS
 Run `shasum -a 256 RocketCFD-macOS.zip` in Terminal and compare.

@@ -71,3 +71,21 @@ def slender_cone_wave_drag_cd(half_angle_deg: float, mach: float) -> float:
         raise ValueError("slender_cone_wave_drag_cd requires supersonic Mach (M > 1)")
     theta = np.radians(half_angle_deg)
     return float(4.0 * theta**2 / np.sqrt(mach**2 - 1.0))
+
+
+def arcas_robin_subsonic_reference() -> dict[str, float | str]:
+    """Return NASA TN D-4013 Arcas-Robin Short Model subsonic wind-tunnel benchmark data."""
+    caliber_m = 0.0572
+    total_length_m = 18.20 * caliber_m
+    return {
+        "source": "NASA TN D-4013 (Ferris, Langley 1967) Arcas-Robin Short Model",
+        "mach": 0.60,
+        "reynolds_per_m": 9.8e6,
+        "diameter_m": caliber_m,
+        "length_m": total_length_m,
+        "cd_uncorrected": 0.260,
+        "cd_base_corrected": 0.305,
+        "xcp_fraction_length": 0.75,
+        "xcp_meters": 0.75 * total_length_m,
+        "xcp_calibers": 0.75 * 18.20,
+    }

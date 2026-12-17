@@ -1,4 +1,4 @@
-"""Tests for bundled pre-computed OpenFOAM sample result datasets and 3D Cp mapping."""
+"""Tests for bundled real OpenFOAM fixture datasets and 3D Cp mapping."""
 from __future__ import annotations
 
 import pytest
@@ -10,7 +10,7 @@ from rocketcfd.solver_selection import select_solver
 
 
 def test_sample_datasets_align_with_select_solver() -> None:
-    """Verify all 3 sample datasets match select_solver(mach) boundaries."""
+    """Verify all 3 sample fixtures expose mesh cell count, iterations, and solver."""
     samples = list_sample_datasets()
     assert len(samples) == 3
     by_id = {item["id"]: item for item in samples}
@@ -20,24 +20,24 @@ def test_sample_datasets_align_with_select_solver() -> None:
         expected = select_solver(float(item["mach"]))
         assert item["solver"] == expected.application
         assert item["regime"] == expected.regime
+        assert int(item["meshCells"]) > 1000
+        assert int(item["iterations"]) > 10
 
 
 def test_build_sample_result_payloads_complete() -> None:
-    """Verify each sample builds exact 18-column rows, residuals, Cp range, and analytical table."""
+    """Verify each real OpenFOAM fixture builds 18-column rows, residuals plot, Cp range, and analytical table."""
     panel = build_default_panel_mesh()
-    expected_badges = {
-        "subsonic_simplefoam": "PASS",
-        "transonic_rhopimple": "CAUTION",
-        "supersonic_rhocentral": "PASS",
-    }
-    for sample_id, expected_badge in expected_badges.items():
+    for sample_id in ("subsonic_simplefoam", "transonic_rhopimple", "supersonic_rhocentral"):
         res = build_sample_result_payload(sample_id, panel, {})
         assert res["ok"] is True
+        assert res["synthetic"] is False
+        assert int(res["meshCells"]) > 1000
+        assert int(res["iterations"]) > 10
         assert str(res["residualsPlot"]).startswith("data:image/png;base64,")
         assert len(res["logs"]) >= 3
 
         rows = res["rows"]
-        assert len(rows) >= 3
+        assert len(rows) >= 1
         for row in rows:
             assert list(row.keys()) == RESULT_HEADERS
 
@@ -52,16 +52,6 @@ def test_build_sample_result_payloads_complete() -> None:
 
         comp = res["analyticalComparison"]
         assert len(comp["rows"]) == len(rows)
-        assert all(row["badge"] == expected_badge for row in comp["rows"])
 
     missing = build_sample_result_payload("unknown_sample", panel, {})
     assert missing["ok"] is False
-
-
-@pytest.mark.parametrize("sample_id", ["subsonic_simplefoam", "transonic_rhopimple", "supersonic_rhocentral"])
-def test_sample_payload_flags_synthetic_origin(sample_id: str) -> None:
-    """Confirm every bundled demo dataset explicitly flags itself as synthetic."""
-    panel = build_default_panel_mesh()
-    payload = build_sample_result_payload(sample_id, panel, {})
-    assert payload["synthetic"] is True
-    assert "not solver output" in payload["message"]

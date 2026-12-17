@@ -36,6 +36,7 @@ from rocketcfd.gui.studio_compute import (
     build_validation_payload,
     export_openfoam_case_payload,
     import_cad_payload,
+    import_ork_payload,
 )
 
 
@@ -271,6 +272,17 @@ class StudioHandler(BaseHTTPRequestHandler):
             if cad_panel is not None:
                 with self.session.lock:
                     self.session.panel_mesh = cad_panel
+            self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
+            return
+
+        if route == "/api/import_ork":
+            result, ork_panel = import_ork_payload(payload)
+            if ork_panel is not None:
+                with self.session.lock:
+                    self.session.panel_mesh = ork_panel
+                    ork_params = result.get("orkParams")
+                    if isinstance(ork_params, dict):
+                        self.session.geometry_params = normalize_geometry_params(ork_params)
             self._send_json(HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_REQUEST, result)
             return
 

@@ -24,6 +24,16 @@ CUBE_ASCII_STL = (
 )
 
 
+SAMPLE_ORK_XML = (
+    "<?xml version='1.0' encoding='utf-8'?>\n"
+    '<openrocket version="1.9"><rocket><name>EvidenceRocket</name><subcomponents><stage><subcomponents>'
+    "<nosecone><shape>ogive</shape><length>0.4</length><aftradius>0.06</aftradius></nosecone>"
+    "<bodytube><length>1.2</length><radius>0.06</radius><subcomponents><trapezoidfinset><fincount>4</fincount>"
+    "<rootchord>0.2</rootchord><tipchord>0.1</tipchord><height>0.1</height><sweeplength>0.06</sweeplength>"
+    "</trapezoidfinset></subcomponents></bodytube></subcomponents></stage></subcomponents></rocket></openrocket>\n"
+)
+
+
 def _launch_browser(pw: Any) -> Any:
     """Launch installed Chrome or Edge channel headlessly with SwiftShader WebGL."""
     args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
@@ -65,7 +75,11 @@ def _prepare_control(page: Any, control_id: str) -> str:
     if control_id.startswith("cad."):
         page.select_option('[data-testid="rocket.source_select"]', "cad")
         page.wait_for_timeout(80)
+    elif control_id.startswith("ork."):
+        page.select_option('[data-testid="rocket.source_select"]', "ork")
+        page.wait_for_timeout(80)
     elif control_id in {
+        "runner.dialect_select",
         "runner.bashrc_input",
         "runner.wsl_distro_input",
         "runner.docker_image_input",
@@ -123,6 +137,10 @@ def record_evidence(out_path: Path, python_exe: str | None = None) -> None:
         tmp_path = Path(tmp_dir)
         cube_stl = tmp_path / "cube.stl"
         cube_stl.write_text(CUBE_ASCII_STL, encoding="utf-8")
+        sample_ork = tmp_path / "design.ork"
+        sample_ork.write_text(SAMPLE_ORK_XML, encoding="utf-8")
+        sample_project = tmp_path / "project.json"
+        sample_project.write_text(json.dumps({"format": "rocketcfd.project.v1", "geometry": {"nosecone_shape": "ogive"}}), encoding="utf-8")
         sample_case_dir = _seed_sample_case_dir(tmp_path)
 
         env = dict(os.environ)
@@ -178,7 +196,8 @@ def record_evidence(out_path: Path, python_exe: str | None = None) -> None:
                         elif opt_count == 1:
                             control_loc.select_option(index=0)
                     elif tag_name == "input" and input_type == "file":
-                        control_loc.set_input_files(str(cube_stl))
+                        upload_path = sample_ork if control_id == "ork.file_input" else (sample_project if control_id == "project.file_input" else cube_stl)
+                        control_loc.set_input_files(str(upload_path))
                     elif tag_name == "input":
                         input_kind = "keyboard"
                         current_val = str(control_loc.input_value() or "")
