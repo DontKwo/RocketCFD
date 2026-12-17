@@ -181,6 +181,7 @@ def test_openfoam_v2412_docker_e2e(tmp_path: Path) -> None:
     ]
     completed = subprocess.run(allrun_cmd, capture_output=True, text=True, timeout=900, check=False)
     assert completed.returncode == 0, completed.stdout + "\n" + completed.stderr
-    solver_log = bundle.case_dir / f"log.{solver_name}"
+    allrun_log_name = "log.foamRun" if dialect == "foundation" else f"log.{solver_name}"
+    solver_log = bundle.case_dir / allrun_log_name
     assert solver_log.is_file()
     assert "FOAM FATAL" not in solver_log.read_text(encoding="utf-8", errors="ignore")
