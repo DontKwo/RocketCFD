@@ -15,6 +15,7 @@ permissions:
   contents: write
   id-token: write
   attestations: write
+  pages: write
 
 jobs:
   lint-and-test:
@@ -35,7 +36,7 @@ jobs:
         shell: bash
         run: |
           git clone --no-checkout https://github.com/DontKwo/ai-dev-tools.git "${{ runner.temp }}/_aitools"
-          git -C "${{ runner.temp }}/_aitools" checkout ec16ecaabe532d93129e2e6332d7e21089b81e34
+          git -C "${{ runner.temp }}/_aitools" checkout 5605573b3e279441ed69ba5f254563c19167073b
 
       - name: Install Python Dependencies
         run: uv sync --dev
@@ -244,8 +245,85 @@ jobs:
           name: linux-package
           path: release-assets/RocketCFD-Linux.tar.gz
 
+  build-android:
+    name: Build Android APK
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Populate Android Web Assets
+        shell: bash
+        run: |
+          rm -rf android/app/src/main/assets
+          mkdir -p android/app/src/main/assets
+          cp -r src/rocketcfd/gui/static/. android/app/src/main/assets/
+          cp assets/icon.png android/app/src/main/assets/icon.png
+
+      - name: Build Unsigned Release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Stage APK Artifact
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          apk_path=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$apk_path" release-assets/RocketCFD-Android.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: release-assets/RocketCFD-Android.apk
+
+  deploy-pages:
+    name: Deploy Live Web App to GitHub Pages
+    needs: lint-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Stage Static Site
+        shell: bash
+        run: |
+          rm -rf static_site
+          mkdir -p static_site
+          cp -r src/rocketcfd/gui/static/. static_site/
+          cp assets/icon.png static_site/icon.png
+          touch static_site/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: static_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
   release:
-    needs: [lint-and-test, openfoam-e2e, openfoam-foundation-e2e, build-windows, build-macos, build-linux]
+    needs: [lint-and-test, openfoam-e2e, openfoam-foundation-e2e, build-windows, build-macos, build-linux, build-android]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -308,7 +386,7 @@ jobs:
         shell: bash
         run: |
           git clone --no-checkout https://github.com/DontKwo/ai-dev-tools.git "${{ runner.temp }}/_aitools"
-          git -C "${{ runner.temp }}/_aitools" checkout ec16ecaabe532d93129e2e6332d7e21089b81e34
+          git -C "${{ runner.temp }}/_aitools" checkout 5605573b3e279441ed69ba5f254563c19167073b
 
       - name: Capture and Sync Screenshots
         run: |

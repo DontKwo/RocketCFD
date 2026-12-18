@@ -18,6 +18,7 @@
   --badge-caution-text: #fde68a;
   --viewport-bg: #0b1222;
   --viewport-line: #38bdf8;
+  --scrim: rgba(11, 17, 32, 0.62);
 }
 
 :root[data-theme="light"] {
@@ -40,6 +41,7 @@
   --badge-caution-text: #92400e;
   --viewport-bg: #e2e8f0;
   --viewport-line: #0369a1;
+  --scrim: rgba(15, 23, 42, 0.42);
 }
 
 :root {
@@ -70,4 +72,15 @@
   --size-465: 465px;
   --size-720: 720px;
   --size-1420: 1420px;
+  --motion-frequent: 90ms;
+  --motion-standard: 180ms;
+  --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --touch-min: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-frequent: 0ms;
+    --motion-standard: 0ms;
+  }
 }

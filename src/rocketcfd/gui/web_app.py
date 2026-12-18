@@ -192,6 +192,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             "/theme.css": self.static_dir / "theme.css",
             "/styles.css": self.static_dir / "styles.css",
             "/app.js": self.static_dir / "app.js",
+            "/offline_engine.js": self.static_dir / "offline_engine.js",
             "/icon.png": self.assets_dir / "icon.png",
             "/favicon.ico": self.assets_dir / "icon.ico",
         }

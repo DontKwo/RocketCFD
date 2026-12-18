@@ -6,7 +6,7 @@
 
 **Turn a rocket shape into a ready-to-run OpenFOAM case.**
 
-[![Release](https://img.shields.io/github/v/release/DontKwo/RocketCFD?style=flat-square)](https://github.com/DontKwo/RocketCFD/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/DontKwo/RocketCFD/ci.yml?branch=main&style=flat-square)](https://github.com/DontKwo/RocketCFD/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/DontKwo/RocketCFD?style=flat-square)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational?style=flat-square)
+[![Release](https://img.shields.io/github/v/release/DontKwo/RocketCFD?style=flat-square)](https://github.com/DontKwo/RocketCFD/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/DontKwo/RocketCFD/ci.yml?branch=main&style=flat-square)](https://github.com/DontKwo/RocketCFD/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/DontKwo/RocketCFD?style=flat-square)](LICENSE) ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20Web-informational?style=flat-square)
 
 A first CFD run on a rocket usually stalls on setup: which solver fits the Mach number, how fine the mesh must be at the wall, and a dozen OpenFOAM files to write by hand. RocketCFD builds all of that from a few dimensions, an STL/STEP file, or an OpenRocket `.ork` design, on your own computer, and shows a quick analytical drag and stability estimate beside it. Geometry, solver choice, charts and case export work with nothing else installed. Running the solver needs [ESI OpenFOAM v2412+ or Foundation v12](docs/OPENFOAM_INSTALLATION.md).
 
@@ -19,6 +19,8 @@ A first CFD run on a rocket usually stalls on setup: which solver fits the Mach 
 | **Windows** | [RocketCFD-Windows.zip](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Windows.zip) | [Windows Install Steps](docs/INSTALLATION.md#windows) |
 | **macOS** | [RocketCFD-macOS.zip](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-macOS.zip) | [macOS Install Steps](docs/INSTALLATION.md#macos) |
 | **Linux** | [RocketCFD-Linux.tar.gz](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Linux.tar.gz) | [Linux Install Steps](docs/INSTALLATION.md#linux) |
+| **Android** | [RocketCFD-Android.apk](https://github.com/DontKwo/RocketCFD/releases/latest/download/RocketCFD-Android.apk) | [Android APK Guide](docs/APK_INSTALLATION.md) |
+| **Web** | [Live Web App](https://dontkwo.github.io/RocketCFD/) | Runs directly in browser |
 
 Browse release notes on [All Releases](https://github.com/DontKwo/RocketCFD/releases/latest).
 

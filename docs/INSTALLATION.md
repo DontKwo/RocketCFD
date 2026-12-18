@@ -29,6 +29,11 @@ Download the official standalone desktop executable from [RocketCFD Latest Relea
 2. Extract the archive and mark executable (`tar -xzf RocketCFD-Linux.tar.gz && chmod +x RocketCFD-Linux`), then run `./RocketCFD-Linux`.
 3. *(Optional)* Install native OpenFOAM packages via the [OpenFOAM Linux Guide](OPENFOAM_INSTALLATION.md#linux) to execute solves directly.
 
+### Android & Web
+
+- **Live Web App**: Open [RocketCFD Studio Online](https://dontkwo.github.io/RocketCFD/) in any modern browser.
+- **Android APK**: See the [Android APK Installation Guide](APK_INSTALLATION.md) for sideloading `RocketCFD-Android.apk`.
+
 ## Safety & Authenticity Warning
 
 - **Official `main` Releases Only**: Download `RocketCFD` exclusively from [DontKwo/RocketCFD Releases](https://github.com/DontKwo/RocketCFD/releases/latest) (`main` branch).
@@ -51,6 +56,7 @@ Run `sha256sum -c SHA256SUMS.txt --ignore-missing` in the download folder.
 ## Related Documentation
 
 - [Project Overview](../README.md)
+- [Android APK Installation Guide](APK_INSTALLATION.md)
 - [OpenFOAM Installation Guide](OPENFOAM_INSTALLATION.md)
 - [User Guide](USER_GUIDE.md)
 - [Developer Guide](DEVELOPMENT.md)

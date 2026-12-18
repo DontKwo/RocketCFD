@@ -14,6 +14,11 @@
   display: none !important;
 }
 
+html,
+body {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -168,10 +173,11 @@ summary:focus-visible {
 .status-banner {
   background: var(--panel);
   border: var(--border-1) solid var(--panel-border);
-  border-left: var(--border-4) solid var(--accent);
+  box-shadow: inset var(--border-4) 0 0 var(--accent);
   border-radius: var(--radius-10);
   padding: var(--space-12) var(--space-16);
   font-size: 0.92rem;
+  transition: border-color var(--motion-standard) var(--motion-spring);
 }
 
 .kpi-grid {
@@ -180,8 +186,8 @@ summary:focus-visible {
   gap: var(--space-12);
 }
 
-.kpi-card,
-.card {
+.kpi-tile,
+.panel-surface {
   background: var(--panel);
   border: var(--border-1) solid var(--panel-border);
   border-radius: var(--radius-12);
@@ -216,7 +222,7 @@ summary:focus-visible {
   border-color: var(--primary);
 }
 
-.chart-card {
+.chart-surface {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -236,7 +242,7 @@ summary:focus-visible {
   gap: var(--space-12);
 }
 
-.card h2 {
+.panel-surface h2 {
   margin: 0 0 var(--space-10) 0;
   font-size: 1.05rem;
 }
@@ -248,6 +254,7 @@ summary:focus-visible {
 
 .table-wrap {
   overflow-x: auto;
+  overscroll-behavior: contain;
 }
 
 .table-wrap table {
@@ -296,6 +303,7 @@ th {
   border: var(--border-1) solid var(--panel-border);
   background: var(--input-bg);
   overflow: hidden;
+  overscroll-behavior: contain;
   position: relative;
 }
 
@@ -316,6 +324,7 @@ th {
   font-size: 0.82rem;
   max-height: var(--size-200);
   overflow: auto;
+  overscroll-behavior: contain;
   white-space: pre-wrap;
 }
 
@@ -416,4 +425,92 @@ th {
   text-decoration: none;
   font-weight: 600;
   font-size: 0.92rem;
+}
+
+@keyframes rcfdPulseConfirm {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent);
+    transform: scale(1);
+  }
+  45% {
+    box-shadow: 0 0 0 var(--space-8) transparent;
+    transform: scale(1.018);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    transform: scale(1);
+  }
+}
+
+.ui-pulse-confirm {
+  animation: rcfdPulseConfirm var(--motion-standard) var(--motion-spring);
+}
+
+.ui-expand-morph {
+  transition: max-height var(--motion-standard) var(--motion-spring), opacity var(--motion-frequent) ease;
+}
+
+.ui-icon-morph {
+  display: inline-flex;
+  align-items: center;
+  transition: filter var(--motion-frequent) ease, opacity var(--motion-frequent) ease, transform var(--motion-standard) var(--motion-spring);
+}
+
+.ui-icon-morph.is-morphing {
+  filter: blur(var(--border-2));
+  opacity: 0.35;
+  transform: scale(0.92);
+}
+
+@keyframes rcfdMaskReveal {
+  from {
+    clip-path: inset(0 0 10% 0 round var(--radius-12));
+    opacity: 0.45;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round var(--radius-12));
+    opacity: 1;
+  }
+}
+
+.ui-mask-reveal {
+  animation: rcfdMaskReveal var(--motion-standard) var(--motion-spring);
+}
+
+.ui-focus-scrim {
+  position: relative;
+}
+
+.studio-workspace.has-focus-dim .panel-surface:not(.is-focused-panel) {
+  opacity: 0.62;
+  transition: opacity var(--motion-standard) ease;
+}
+
+@media (max-width: 600px) {
+  .sidebar-grid {
+    grid-template-columns: 1fr;
+  }
+  .sidebar-span-2 {
+    grid-column: span 1;
+  }
+  .chart-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: var(--space-4);
+  }
+  .viewport-stage {
+    height: var(--size-320);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,5 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
+import { isStaticDeployment, handleOfflineGet, handleOfflinePost } from "./offline_engine.js";
 
 const state = {
   images: {},
@@ -26,15 +27,39 @@ const state = {
   }
 };
 
+let pendingCount = 0;
+
+function setPending(delta) {
+  pendingCount = Math.max(0, pendingCount + delta);
+  const isLoading = pendingCount > 0;
+  document.body.dataset.pending = isLoading ? "true" : "false";
+}
+
+function pulseConfirm(elementId) {
+  const el = document.getElementById(elementId) || document.querySelector('[data-testid="' + elementId + '"]');
+  if (!el) return;
+  el.classList.remove("ui-pulse-confirm");
+  void el.offsetWidth;
+  el.classList.add("ui-pulse-confirm");
+}
+
+function morphThemeControl(theme) {
+  const toggle = document.querySelector('[data-testid="header.theme_toggle"]');
+  if (!toggle) return;
+  toggle.classList.add("ui-icon-morph");
+  toggle.classList.add("is-morphing");
+  toggle.textContent = theme === "light" ? "Dark Theme" : "Light Theme";
+  toggle.setAttribute("aria-pressed", String(theme === "light"));
+  setTimeout(function () {
+    toggle.classList.remove("is-morphing");
+  }, 90);
+}
+
 function applyTheme(theme) {
   const root = document.documentElement;
   if (theme === "light") root.setAttribute("data-theme", "light");
   else root.removeAttribute("data-theme");
-  const toggle = document.querySelector('[data-testid="header.theme_toggle"]');
-  if (toggle) {
-    toggle.textContent = theme === "light" ? "Dark Theme" : "Light Theme";
-    toggle.setAttribute("aria-pressed", String(theme === "light"));
-  }
+  morphThemeControl(theme);
   state.theme = theme;
 }
 
@@ -172,23 +197,39 @@ window.addEventListener("unhandledrejection", function (event) {
 });
 
 async function apiGet(url) {
-  const resp = await fetch(url, { cache: "no-store" });
-  const data = await resp.json();
-  if (!resp.ok && data && data.error) throw new Error(data.error);
-  if (!resp.ok) throw new Error("HTTP " + resp.status);
-  return data;
+  setPending(1);
+  try {
+    if (isStaticDeployment()) {
+      return await handleOfflineGet(url);
+    }
+    const resp = await fetch(url, { cache: "no-store" });
+    const data = await resp.json();
+    if (!resp.ok && data && data.error) throw new Error(data.error);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return data;
+  } finally {
+    setPending(-1);
+  }
 }
 
 async function apiPost(url, payload) {
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload || {})
-  });
-  const data = await resp.json();
-  if (!resp.ok && data && data.error) throw new Error(data.error);
-  if (!resp.ok) throw new Error("HTTP " + resp.status);
-  return data;
+  setPending(1);
+  try {
+    if (isStaticDeployment()) {
+      return await handleOfflinePost(url, payload);
+    }
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {})
+    });
+    const data = await resp.json();
+    if (!resp.ok && data && data.error) throw new Error(data.error);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return data;
+  } finally {
+    setPending(-1);
+  }
 }
 
 function scalarColor(normVal) {
@@ -693,6 +734,7 @@ async function buildGeometry() {
   }
   const warningText = Array.isArray(res.warnings) && res.warnings.length > 0 ? " " + res.warnings.join(" ") : "";
   setStatus(res.message + warningText);
+  pulseConfirm("rocket.build_btn");
 }
 
 async function applyCadImport() {
@@ -784,6 +826,7 @@ async function evaluateCondition() {
   if (state.activeTab === "solver") showTab("solver");
   const warningText = Array.isArray(res.warnings) && res.warnings.length > 0 ? " " + res.warnings.join(" ") : "";
   setStatus(res.message + warningText);
+  pulseConfirm("flow.compute_btn");
 }
 
 async function exportCase() {
@@ -794,7 +837,7 @@ async function exportCase() {
     host.textContent = "";
     const summary = document.createElement("div");
     summary.id = "export.summary";
-    summary.className = "card export-summary";
+    summary.className = "panel-surface export-summary";
 
     const titleRow = document.createElement("div");
     titleRow.className = "controls-bar";
@@ -1221,6 +1264,15 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   document.querySelector('[data-testid="runner.backend_select"]').addEventListener("change", updateRunnerFieldVisibility);
+  const runnerDetails = document.getElementById("runner.settings");
+  const workspaceEl = document.querySelector(".studio-workspace");
+  const runnerPanel = runnerDetails ? runnerDetails.closest(".panel-surface") : null;
+  if (runnerDetails && workspaceEl && runnerPanel) {
+    runnerDetails.addEventListener("toggle", function () {
+      workspaceEl.classList.toggle("has-focus-dim", runnerDetails.open);
+      runnerPanel.classList.toggle("is-focused-panel", runnerDetails.open);
+    });
+  }
   [
     "runner.bashrc_input",
     "runner.wsl_distro_input",
