@@ -34,7 +34,8 @@ def _load_pymeshfix() -> Any:
     return importlib.import_module("pymeshfix")
 
 
-pymeshfix: Any = _load_pymeshfix()
+_UNLOADED = object()
+pymeshfix: Any = _UNLOADED
 MANUAL_REPAIR_HINT = (
     "Automatic repair could not make this mesh watertight. Fix it manually in a mesh/CAD "
     "tool (fill holes, remove duplicate/degenerate faces, unify normals) and reload it."
@@ -205,6 +206,9 @@ def ensure_watertight(mesh: trimesh.Trimesh) -> tuple[trimesh.Trimesh, RepairRep
     if repaired.is_watertight:
         return repaired, RepairReport(False, True, "trimesh_fill_holes", repairs)
 
+    global pymeshfix
+    if pymeshfix is _UNLOADED:
+        pymeshfix = _load_pymeshfix()
     if pymeshfix is None:
         raise GeometryNotWatertightError(OPTIONAL_REPAIR_HINT)
 

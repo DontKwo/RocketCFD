@@ -40,12 +40,19 @@ from rocketcfd.gui.studio_compute import (
 )
 
 
+def _safe_write(stream_name: str, text: str) -> None:
+    stream = getattr(sys, stream_name, None)
+    if stream is not None:
+        stream.write(text)
+        stream.flush()
+
+
 def _install_exception_hook() -> None:
     """Install top-level exception hook for desktop GUI error reporting."""
 
     def _log_unhandled(exc_type: type[BaseException], exc_value: BaseException, exc_tb: Any) -> None:
         del exc_tb
-        sys.stderr.write(f"Unhandled RocketCFD Studio error ({exc_type.__name__}): {exc_value}\n")
+        _safe_write("stderr", f"Unhandled RocketCFD Studio error ({exc_type.__name__}): {exc_value}\n")
 
     sys.excepthook = _log_unhandled
 
@@ -397,8 +404,7 @@ def capture_screenshot(base_url: str, output_target: Path) -> None:
         )
     if not target_png.is_file() or target_png.stat().st_size < 1000:
         raise RuntimeError(f"Screenshot missing or empty: {target_png}")
-    sys.stdout.write(f"SCREENSHOT_OK {target_png}\n")
-    sys.stdout.flush()
+    _safe_write("stdout", f"SCREENSHOT_OK {target_png}\n")
 
 
 def run_self_test() -> int:
@@ -428,8 +434,7 @@ def run_self_test() -> int:
             geom_res = json.loads(resp.read().decode("utf-8"))
             if not geom_res.get("ok") or not geom_res.get("mesh3d", {}).get("positions"):
                 return 1
-        sys.stdout.write(f"SELF_TEST_OK {base_url}\n")
-        sys.stdout.flush()
+        _safe_write("stdout", f"SELF_TEST_OK {base_url}\n")
         return 0
     finally:
         server.shutdown()
@@ -486,8 +491,7 @@ def launch_cli(argv: list[str] | None = None) -> int:
             server.shutdown()
             server.server_close()
 
-    sys.stdout.write(f"READY {url}\n")
-    sys.stdout.flush()
+    _safe_write("stdout", f"READY {url}\n")
     try:
         if args.headless_server is not None:
             server.serve_forever()

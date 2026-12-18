@@ -24,25 +24,29 @@ def _surface_of_revolution(axial: np.ndarray, radius: np.ndarray, segments: int 
     cos_t, sin_t = np.cos(theta), np.sin(theta)
 
     n_rings = len(axial)
-    vertices = np.zeros((n_rings * segments, 3))
-    for i in range(n_rings):
-        vertices[i * segments : (i + 1) * segments, 0] = axial[i]
-        vertices[i * segments : (i + 1) * segments, 1] = radius[i] * cos_t
-        vertices[i * segments : (i + 1) * segments, 2] = radius[i] * sin_t
+    grid = np.empty((n_rings, segments, 3), dtype=np.float64)
+    grid[:, :, 0] = axial[:, None]
+    grid[:, :, 1] = radius[:, None] * cos_t[None, :]
+    grid[:, :, 2] = radius[:, None] * sin_t[None, :]
+    vertices = grid.reshape(-1, 3)
 
-    faces = []
-    for i in range(n_rings - 1):
-        for j in range(segments):
-            j_next = (j + 1) % segments
-            a = i * segments + j
-            b = i * segments + j_next
-            c = (i + 1) * segments + j_next
-            d = (i + 1) * segments + j
-            if radius[i] > 1e-9:
-                faces.append((a, b, c))
-            if radius[i + 1] > 1e-9:
-                faces.append((a, c, d))
-    return trimesh.Trimesh(vertices=vertices, faces=np.array(faces, dtype=np.int64), process=True)
+    ring_idx = np.arange(n_rings - 1, dtype=np.int64)[:, None] * segments
+    seg_idx = np.arange(segments, dtype=np.int64)[None, :]
+    seg_next = (seg_idx + 1) % segments
+    a = ring_idx + seg_idx
+    b = ring_idx + seg_next
+    c = ring_idx + segments + seg_next
+    d = ring_idx + segments + seg_idx
+
+    face_chunks: list[np.ndarray] = []
+    upper_mask = radius[:-1] > 1e-9
+    lower_mask = radius[1:] > 1e-9
+    if np.any(upper_mask):
+        face_chunks.append(np.stack([a[upper_mask], b[upper_mask], c[upper_mask]], axis=-1).reshape(-1, 3))
+    if np.any(lower_mask):
+        face_chunks.append(np.stack([a[lower_mask], c[lower_mask], d[lower_mask]], axis=-1).reshape(-1, 3))
+    faces = np.vstack(face_chunks) if face_chunks else np.empty((0, 3), dtype=np.int64)
+    return trimesh.Trimesh(vertices=vertices, faces=faces, process=True)
 
 
 def body_tube(length: float, diameter: float, segments: int = DEFAULT_SEGMENTS) -> trimesh.Trimesh:
@@ -85,20 +89,43 @@ def nosecone(length: float, base_diameter: float, shape: str = NOSECONE_OGIVE, s
     return _surface_of_revolution(axial, radius, segments)
 
 
+_FIN_FACES = np.array(
+    [
+        [0, 2, 1],
+        [0, 3, 2],
+        [4, 5, 6],
+        [4, 6, 7],
+        [0, 1, 5],
+        [0, 5, 4],
+        [1, 2, 6],
+        [1, 6, 5],
+        [2, 3, 7],
+        [2, 7, 6],
+        [3, 0, 4],
+        [3, 4, 7],
+    ],
+    dtype=np.int64,
+)
+
+
 def trapezoidal_fin(root_chord: float, tip_chord: float, span: float, sweep_distance: float, thickness: float) -> trimesh.Trimesh:
-    """A flat-plate fin of uniform thickness: root chord along the body's surface at
-    x=0..root_chord, tip chord offset by sweep_distance and raised by span."""
-    points = [[0.0, 0.0], [root_chord, 0.0], [sweep_distance + tip_chord, span], [sweep_distance, span]]
-    outline = np.array(points)
-    polygon_mesh = trimesh.creation.extrude_polygon(_to_shapely_polygon(outline), height=thickness)
-    polygon_mesh.apply_translation([0.0, 0.0, -thickness / 2.0])
-    return polygon_mesh
-
-
-def _to_shapely_polygon(points: np.ndarray) -> object:
-    from shapely.geometry import Polygon  # noqa: 13 (trimesh's own extrude_polygon dependency, imported lazily to match it)
-
-    return Polygon(points)
+    """Build closed extruded trapezoidal fin prism directly without Shapely/earcut overhead."""
+    hz = thickness / 2.0
+    x_tip_aft = sweep_distance + tip_chord
+    vertices = np.array(
+        [
+            [0.0, 0.0, -hz],
+            [root_chord, 0.0, -hz],
+            [x_tip_aft, span, -hz],
+            [sweep_distance, span, -hz],
+            [0.0, 0.0, hz],
+            [root_chord, 0.0, hz],
+            [x_tip_aft, span, hz],
+            [sweep_distance, span, hz],
+        ],
+        dtype=np.float64,
+    )
+    return trimesh.Trimesh(vertices=vertices, faces=_FIN_FACES, process=False)
 
 
 REGION_NOSECONE = "nosecone"
