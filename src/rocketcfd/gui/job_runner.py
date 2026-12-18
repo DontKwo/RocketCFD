@@ -1,7 +1,6 @@
 """Background OpenFOAM sweep, validation runner, and solved-case importer for WebView Studio."""
 from __future__ import annotations
 
-import base64
 from collections.abc import Callable
 import csv
 from dataclasses import dataclass, field
@@ -16,15 +15,13 @@ import threading
 from typing import Any
 import uuid
 
-import matplotlib
-import matplotlib.pyplot as plt
 import numpy as np
 
 from rocketcfd.analytical import compare_cfd_to_analytical
 from rocketcfd.atmosphere import us_standard_atmosphere
 from rocketcfd.flow import FlowCondition
 from rocketcfd.geometry import PanelMesh
-from rocketcfd.gui import theme
+from rocketcfd.gui.fast_plot import render_residuals_png
 from rocketcfd.gui.openfoam_results import RESULT_HEADERS, format_case_table_rows
 from rocketcfd.openfoam.case_result import OpenFoamCaseResult, find_case_roots, import_case_results, run_openfoam_sweep
 from rocketcfd.openfoam.execution import ExecutionBackend, NativeLinuxExecutionBackend, NativeLinuxSettings, WslExecutionBackend, WslSettings
@@ -35,8 +32,6 @@ from rocketcfd.openfoam.settings import DIALECT_ESI, SolverSettings, mesh_settin
 from rocketcfd.paths import user_data_dir
 from rocketcfd.sweep import SweepAxis, build_conditions, parse_values
 from rocketcfd.validation.runner import default_validation_suite, full_canonical_validation_suite, run_validation_suite
-
-matplotlib.use("Agg")
 
 
 @dataclass
@@ -140,30 +135,8 @@ def _render_residuals_plot(
     theme_name: str = "dark",
 ) -> str:
     """Render semilog residual convergence chart as a PNG base64 data URI."""
-    if not residuals:
-        return ""
-    palette = theme.get_chart_palette(theme_name)
-    fig, axis_res = plt.subplots(figsize=(9.5, 3.8), facecolor=palette["figure"])
-    axis_res.set_facecolor(palette["axes"])
-    axis_res.tick_params(colors=palette["tick"], labelsize=9)
-    for spine in axis_res.spines.values():
-        spine.set_color(palette["spine"])
-    for field_name, (times, vals) in sorted(residuals.items()):
-        positive = vals[vals > 0.0]
-        if len(positive) == 0:
-            continue
-        valid_mask = vals > 0.0
-        axis_res.semilogy(times[valid_mask], vals[valid_mask], linewidth=1.6, label=field_name)
-    axis_res.set_title(title, color=palette["text"], fontsize=11, pad=8)
-    axis_res.set_xlabel("Iteration / Time", color=palette["muted"], fontsize=9)
-    axis_res.set_ylabel("Initial Residual (log scale)", color=palette["muted"], fontsize=9)
-    axis_res.grid(True, which="both", color=palette["grid"], linestyle="--", linewidth=0.7)
-    axis_res.legend(loc="upper right", fontsize=8, facecolor=palette["grid"], edgecolor=palette["spine"], labelcolor=palette["text"])
-    fig.tight_layout(pad=1.2)
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=fig.get_facecolor())
-    plt.close(fig)
-    return f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
+    del title
+    return render_residuals_png(residuals, theme_name=theme_name)
 
 
 def _latest_residuals_from_dirs(

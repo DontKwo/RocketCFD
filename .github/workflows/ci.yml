@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           git clone --no-checkout https://github.com/DontKwo/ai-dev-tools.git "${{ runner.temp }}/_aitools"
-          git -C "${{ runner.temp }}/_aitools" checkout 5605573b3e279441ed69ba5f254563c19167073b
+          git -C "${{ runner.temp }}/_aitools" checkout 39794340f908eac09a370ee96d55db7fd3cc276e
 
       - name: Install Python Dependencies
         run: uv sync --dev
@@ -172,7 +172,7 @@ jobs:
 
       - name: Package Windows Fast-Start Bundle and Self-Test
         run: |
-          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --windowed --icon=assets/icon.ico --name RocketCFD-Windows --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static;rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures;rocketcfd/gui/fixtures" --add-data "assets;assets" src/rocketcfd/__main__.py
+          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --exclude-module matplotlib --exclude-module mpl_toolkits --exclude-module PIL --exclude-module fontTools --exclude-module cycler --exclude-module kiwisolver --exclude-module contourpy --exclude-module shapely --exclude-module mapbox_earcut --exclude-module pytest --exclude-module _pytest --exclude-module pygments --exclude-module setuptools --exclude-module pkg_resources --windowed --icon=assets/icon.ico --name RocketCFD-Windows --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static;rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures;rocketcfd/gui/fixtures" --add-data "assets/icon.png;assets" --add-data "assets/icon.ico;assets" src/rocketcfd/__main__.py
           .\build\pyi-dist\RocketCFD-Windows\RocketCFD-Windows.exe --self-test | Out-Host
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           mkdir -Force release-assets | Out-Null
@@ -203,7 +203,7 @@ jobs:
 
       - name: Package macOS Bundle and Self-Test
         run: |
-          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --windowed --icon=assets/icon.ico --name RocketCFD --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures:rocketcfd/gui/fixtures" --add-data "assets:assets" src/rocketcfd/__main__.py
+          uv run --with pillow python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --exclude-module matplotlib --exclude-module mpl_toolkits --exclude-module PIL --exclude-module fontTools --exclude-module cycler --exclude-module kiwisolver --exclude-module contourpy --exclude-module shapely --exclude-module mapbox_earcut --exclude-module pytest --exclude-module _pytest --exclude-module pygments --exclude-module setuptools --exclude-module pkg_resources --windowed --icon=assets/icon.ico --name RocketCFD --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures:rocketcfd/gui/fixtures" --add-data "assets/icon.png:assets" --add-data "assets/icon.ico:assets" src/rocketcfd/__main__.py
           ./build/pyi-dist/RocketCFD.app/Contents/MacOS/RocketCFD --self-test
           mkdir -p release-assets
           (cd build/pyi-dist && zip -r ../../release-assets/RocketCFD-macOS.zip RocketCFD.app)
@@ -233,7 +233,7 @@ jobs:
 
       - name: Package Linux Binary and Self-Test
         run: |
-          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --onefile --name RocketCFD-Linux --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures:rocketcfd/gui/fixtures" --add-data "assets:assets" src/rocketcfd/__main__.py
+          uv run python -m PyInstaller --noconfirm --clean --exclude-module pymeshfix --exclude-module pyvista --exclude-module vtkmodules --exclude-module vtk --exclude-module matplotlib --exclude-module mpl_toolkits --exclude-module PIL --exclude-module fontTools --exclude-module cycler --exclude-module kiwisolver --exclude-module contourpy --exclude-module shapely --exclude-module mapbox_earcut --exclude-module pytest --exclude-module _pytest --exclude-module pygments --exclude-module setuptools --exclude-module pkg_resources --onefile --name RocketCFD-Linux --workpath build/pyi-work --distpath build/pyi-dist --paths src --add-data "src/rocketcfd/gui/static:rocketcfd/gui/static" --add-data "src/rocketcfd/gui/fixtures:rocketcfd/gui/fixtures" --add-data "assets/icon.png:assets" --add-data "assets/icon.ico:assets" src/rocketcfd/__main__.py
           chmod +x build/pyi-dist/RocketCFD-Linux
           ./build/pyi-dist/RocketCFD-Linux --self-test
           mkdir -p release-assets
@@ -324,7 +324,7 @@ jobs:
 
   release:
     needs: [lint-and-test, openfoam-e2e, openfoam-foundation-e2e, build-windows, build-macos, build-linux, build-android]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -354,6 +354,14 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: "release-dist/*"
+      - name: Tag commit on main
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f "${{ needs.lint-and-test.outputs.tag }}"
+          git push origin "refs/tags/${{ needs.lint-and-test.outputs.tag }}" --force
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -386,7 +394,7 @@ jobs:
         shell: bash
         run: |
           git clone --no-checkout https://github.com/DontKwo/ai-dev-tools.git "${{ runner.temp }}/_aitools"
-          git -C "${{ runner.temp }}/_aitools" checkout 5605573b3e279441ed69ba5f254563c19167073b
+          git -C "${{ runner.temp }}/_aitools" checkout 39794340f908eac09a370ee96d55db7fd3cc276e
 
       - name: Capture and Sync Screenshots
         run: |

@@ -3,17 +3,14 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
-import io
 import math
 import os
 from pathlib import Path
 import shutil
 import tempfile
+import time
 from typing import Any
 
-import matplotlib
-import matplotlib.pyplot as plt
-from matplotlib.figure import Figure
 import numpy as np
 
 from rocketcfd.atmosphere import us_standard_atmosphere
@@ -31,7 +28,11 @@ from rocketcfd.geometry import (
     to_panel_mesh,
     validate_geometry,
 )
-from rocketcfd.gui import theme
+from rocketcfd.gui.fast_plot import (
+    render_geometry_preview_png,
+    render_solver_regime_png,
+    render_validation_curve_png,
+)
 from rocketcfd.openfoam.boundary_layer import first_layer_thickness
 from rocketcfd.openfoam.export_bundle import write_export_bundle
 from rocketcfd.openfoam.runner import find_openfoam_bashrc_native, list_wsl_distros
@@ -75,8 +76,6 @@ from rocketcfd.validation.reference_data import (
     sphere_cd_reference,
 )
 
-matplotlib.use("Agg")
-
 UNIT_TO_METERS = {
     "m": 1.0,
     "cm": 0.01,
@@ -85,14 +84,7 @@ UNIT_TO_METERS = {
     "ft": 0.3048,
 }
 
-
-def _encode_figure_data_url(figure: Figure) -> str:
-    """Render a matplotlib figure to a base64 PNG data URI and close it."""
-    buffer = io.BytesIO()
-    figure.savefig(buffer, format="png", dpi=135, bbox_inches="tight", facecolor=figure.get_facecolor())
-    plt.close(figure)
-    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+_ENV_PROBE_CACHE: tuple[float, list[str], str | None, bool, bool] | None = None
 
 
 def _positive_float(payload: dict[str, Any], key: str, default: float) -> float:
@@ -155,12 +147,9 @@ def serialize_panel_mesh_3d(panel: PanelMesh, max_faces: int = 12000) -> dict[st
 
     # Compute modified-Newtonian surface Cp preview (-n_x freestream windward component)
     face_cp = 2.0 * (np.clip(-normals[:, 0], 0.0, 1.0) ** 2)
-    vertex_cp_sum = np.zeros(n_verts, dtype=np.float64)
-    vertex_counts = np.zeros(n_verts, dtype=np.int32)
-    for corner_idx in range(3):
-        vertex_ids = faces[:, corner_idx]
-        np.add.at(vertex_cp_sum, vertex_ids, face_cp)
-        np.add.at(vertex_counts, vertex_ids, 1)
+    flat_ids = faces.reshape(-1)
+    vertex_cp_sum = np.bincount(flat_ids, weights=np.repeat(face_cp, 3), minlength=n_verts)
+    vertex_counts = np.bincount(flat_ids, minlength=n_verts)
     vertex_cp = np.divide(vertex_cp_sum, np.maximum(vertex_counts, 1))
 
     x_min, x_max = float(verts[:, 0].min()), float(verts[:, 0].max())
@@ -262,41 +251,8 @@ def _render_geometry_preview(
     panel: PanelMesh, total_len: float, diameter: float, theme_name: str = "dark"
 ) -> str:
     """Plot engineering views (side wireframe & cross-section) matching UI theme."""
-    palette = theme.get_chart_palette(theme_name)
-    fig, (axis_side, axis_front) = plt.subplots(
-        1, 2, figsize=(10.2, 4.2), gridspec_kw={"width_ratios": [2.2, 1.0]}, facecolor=palette["figure"]
-    )
-    verts = panel.vertices
-    faces = panel.faces
-    stride = max(1, len(faces) // 1600)
-    sampled_faces = faces[::stride]
-
-    for axis_obj in (axis_side, axis_front):
-        axis_obj.set_facecolor(palette["axes"])
-        axis_obj.tick_params(colors=palette["tick"], labelsize=9)
-        for spine in axis_obj.spines.values():
-            spine.set_color(palette["spine"])
-
-    tri_x = verts[sampled_faces, 0]
-    tri_y = verts[sampled_faces, 1]
-    tri_z = verts[sampled_faces, 2]
-    axis_side.triplot(verts[:, 0], verts[:, 2], sampled_faces, color=palette["line"], linewidth=0.35, alpha=0.65)
-    axis_side.plot(tri_x.mean(axis=1), tri_z.mean(axis=1), ".", color=palette["dot_blue"], markersize=0.6, alpha=0.35)
-    axis_side.set_title(f"Side Profile X-Z (Length {total_len:.2f} m)", color=palette["text"], fontsize=11, pad=8)
-    axis_side.set_xlabel("Axial X (m)", color=palette["muted"], fontsize=9)
-    axis_side.set_ylabel("Vertical Z (m)", color=palette["muted"], fontsize=9)
-    axis_side.set_aspect("equal", adjustable="datalim")
-    axis_side.grid(True, color=palette["grid"], linestyle="--", linewidth=0.7)
-
-    axis_front.triplot(verts[:, 1], verts[:, 2], sampled_faces, color=palette["line_alt"], linewidth=0.35, alpha=0.6)
-    axis_front.plot(tri_y.mean(axis=1), tri_z.mean(axis=1), ".", color=palette["dot_green"], markersize=0.5, alpha=0.3)
-    axis_front.set_title(f"Front Y-Z (Fin Span {diameter:.3f} m)", color=palette["text"], fontsize=11, pad=8)
-    axis_front.set_xlabel("Lateral Y (m)", color=palette["muted"], fontsize=9)
-    axis_front.set_aspect("equal", adjustable="datalim")
-    axis_front.grid(True, color=palette["grid"], linestyle="--", linewidth=0.7)
-
-    fig.tight_layout(pad=1.3)
-    return _encode_figure_data_url(fig)
+    del total_len, diameter
+    return render_geometry_preview_png(panel.vertices, panel.faces, theme_name=theme_name)
 
 
 def build_defaults_payload() -> dict[str, Any]:
@@ -312,8 +268,16 @@ def build_defaults_payload() -> dict[str, Any]:
             "targetYPlus": cfg.target_y_plus,
         })
 
-    wsl_distros = list_wsl_distros() if os.name == "nt" else []
-    native_bashrc = find_openfoam_bashrc_native() if os.name != "nt" else None
+    global _ENV_PROBE_CACHE
+    now = time.monotonic()
+    if _ENV_PROBE_CACHE is not None and (now - _ENV_PROBE_CACHE[0]) < 15.0:
+        _ts, wsl_distros, native_bashrc, docker_ok, brep_ok = _ENV_PROBE_CACHE
+    else:
+        wsl_distros = list_wsl_distros() if os.name == "nt" else []
+        native_bashrc = find_openfoam_bashrc_native() if os.name != "nt" else None
+        docker_ok = shutil.which("docker") is not None
+        brep_ok = brep_backend_available()
+        _ENV_PROBE_CACHE = (now, wsl_distros, native_bashrc, docker_ok, brep_ok)
     return {
         "ok": True,
         "noseconeShapes": [
@@ -325,14 +289,14 @@ def build_defaults_payload() -> dict[str, Any]:
         "openfoamDialects": list(OPENFOAM_DIALECTS),
         "defaultMaxIterations": SolverSettings().max_iterations,
         "machLimits": {"defaultCeiling": DEFAULT_MACH_CEILING, "hardLimit": HARD_MACH_LIMIT},
-        "brepAvailable": brep_backend_available(),
+        "brepAvailable": brep_ok,
         "openfoamTarget": OPENFOAM_TARGET,
         "environment": {
             "platform": os.name,
             "wslDistros": wsl_distros,
             "nativeOpenFoamBashrc": native_bashrc or "Not detected locally (optional for preview/export)",
-            "dockerAvailable": shutil.which("docker") is not None,
-            "brepAvailable": brep_backend_available(),
+            "dockerAvailable": docker_ok,
+            "brepAvailable": brep_ok,
         },
         "validation": build_validation_payload({}),
     }
@@ -530,37 +494,10 @@ def build_condition_payload(payload: dict[str, Any]) -> dict[str, Any]:
             cond_warnings.append(env_warn)
     physics_notes = explain_physics_regime(mach)
 
-    palette = theme.get_chart_palette(str(payload.get("theme", "dark")))
+    theme_name = str(payload.get("theme", "dark"))
     alts = np.linspace(0.0, 50000.0, 120)
     mach_curve = [velocity_mps / speed_of_sound(us_standard_atmosphere(float(alt)).temperature) for alt in alts]
-
-    fig, axis_env = plt.subplots(figsize=(9.5, 4.0), facecolor=palette["figure"])
-    axis_env.set_facecolor(palette["axes"])
-    axis_env.tick_params(colors=palette["tick"], labelsize=9)
-    for spine in axis_env.spines.values():
-        spine.set_color(palette["spine"])
-
-    axis_env.axhspan(0.0, 0.3, color=palette["band_incompressible"], alpha=0.25, label="Incompressible (simpleFoam)")
-    axis_env.axhspan(0.3, 0.8, color=palette["band_subsonic"], alpha=0.25, label="Subsonic Compressible (rhoSimpleFoam)")
-    axis_env.axhspan(0.8, 1.2, color=palette["band_transonic"], alpha=0.25, label="Transonic (rhoPimpleFoam)")
-    axis_env.axhspan(1.2, 3.0, color=palette["band_supersonic"], alpha=0.20, label="Supersonic (rhoCentralFoam)")
-    axis_env.plot(alts / 1000.0, mach_curve, color=palette["line"], linewidth=2.2)
-    axis_env.scatter([altitude_m / 1000.0], [mach], color=palette["line_alt"], s=70, zorder=5)
-    axis_env.annotate(
-        f"Current: {selection.application} (M={mach:.2f})",
-        xy=(altitude_m / 1000.0, mach),
-        xytext=(6, 8),
-        textcoords="offset points",
-        color=palette["text"],
-        fontsize=9,
-    )
-    axis_env.set_title("OpenFOAM Solver Regime vs. Altitude", color=palette["text"], fontsize=11, pad=8)
-    axis_env.set_xlabel("Altitude (km)", color=palette["muted"], fontsize=9)
-    axis_env.set_ylabel("Mach Number", color=palette["muted"], fontsize=9)
-    axis_env.set_ylim(0.0, max(2.2, max(mach_curve) * 1.15))
-    axis_env.grid(True, color=palette["grid"], linestyle="--", linewidth=0.7)
-    axis_env.legend(loc="upper right", fontsize=8, facecolor=palette["grid"], edgecolor=palette["spine"], labelcolor=palette["text"])
-    fig.tight_layout(pad=1.2)
+    solver_plot_url = render_solver_regime_png(alts / 1000.0, mach_curve, altitude_m / 1000.0, mach, theme_name=theme_name)
 
     return {
         "ok": True,
@@ -583,7 +520,7 @@ def build_condition_payload(payload: dict[str, Any]) -> dict[str, Any]:
             "warnings": list(selection.warnings),
             "physics": physics_notes,
         },
-        "solverPlotImage": _encode_figure_data_url(fig),
+        "solverPlotImage": solver_plot_url,
     }
 
 
@@ -639,7 +576,6 @@ def build_validation_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Compute canonical CFD validation reference table and benchmark curve."""
     mach_eval = max(0.2, min(4.0, float(payload.get("mach", 1.8))))
     re_eval = max(1e4, float(payload.get("reynolds", 1.5e6)))
-    palette = theme.get_chart_palette(str(payload.get("theme", "dark")))
     naca_cl, naca_cd = naca0012_reference(min(mach_eval, 0.7), re_eval, 4.0)
     apollo_cd, apollo_cl, apollo_xcp = apollo_capsule_reference(max(mach_eval, 1.5), 10.0)
     arcas_ref = arcas_robin_subsonic_reference()
@@ -655,20 +591,8 @@ def build_validation_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
     mach_sweep = np.linspace(1.15, 4.0, 60)
     cone_cd = [slender_cone_wave_drag_cd(10.0, float(item)) for item in mach_sweep]
-    fig, axis_val = plt.subplots(figsize=(9.5, 3.8), facecolor=palette["figure"])
-    axis_val.set_facecolor(palette["axes"])
-    axis_val.tick_params(colors=palette["tick"], labelsize=9)
-    for spine in axis_val.spines.values():
-        spine.set_color(palette["spine"])
-    axis_val.plot(mach_sweep, cone_cd, color=palette["line"], linewidth=2.2, label="10 deg Slender Cone Linearized Wave Drag")
-    axis_val.set_title("Supersonic Reference Benchmark Curve (Slender Cone Wave Drag)", color=palette["text"], fontsize=11, pad=8)
-    axis_val.set_xlabel("Mach Number", color=palette["muted"], fontsize=9)
-    axis_val.set_ylabel("Wave Drag Coefficient Cd", color=palette["muted"], fontsize=9)
-    axis_val.grid(True, color=palette["grid"], linestyle="--", linewidth=0.7)
-    axis_val.legend(loc="upper right", fontsize=8, facecolor=palette["grid"], edgecolor=palette["spine"], labelcolor=palette["text"])
-    fig.tight_layout(pad=1.2)
-
-    return {"ok": True, "rows": rows, "validationImage": _encode_figure_data_url(fig)}
+    theme_name = str(payload.get("theme", "dark"))
+    return {"ok": True, "rows": rows, "validationImage": render_validation_curve_png(mach_sweep, cone_cd, theme_name=theme_name)}
 
 
 def build_tacc_script_payload(payload: dict[str, Any]) -> dict[str, Any]:
