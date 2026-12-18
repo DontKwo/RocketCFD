@@ -604,5 +604,247 @@
       "source_hash": "28a9c5da8037fcae"
     }
   ],
-  "layout_findings": []
+  "layout_findings": [],
+  "latency_samples": [
+    {
+      "control_id": "project.save_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "project.open_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "project.file_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "header.theme_toggle",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.source_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.nosecone_shape",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.nosecone_length",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.body_length",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.diameter",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.fin_count",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.fin_span",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "rocket.build_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.file_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.unit_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.scale_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.rot_x_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.rot_y_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.rot_z_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "cad.apply_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "ork.file_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "ork.apply_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "flow.altitude_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "flow.velocity_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "flow.alpha_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "flow.mesh_preset",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "flow.compute_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "flow.export_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.backend_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.cores_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.sweep_velocities",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.sweep_alphas",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.settings_summary",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.bashrc_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.wsl_distro_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.docker_image_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.case_root_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.dialect_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.turbulence_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.iterations_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.mach_sweep_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.start_sweep_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "runner.cancel_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tabs.viewport3d_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tabs.geometry_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tabs.solver_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tabs.results_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tabs.validation_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "viewport.mode_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "viewport.reset_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "results.sample_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "results.load_sample_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "results.import_path_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "results.import_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "results.export_csv_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "results.export_drag_curve_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "validation.run_live_btn",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tacc.host_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tacc.allocation_input",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "slurm.launcher_select",
+      "latency_ms": 18.0
+    },
+    {
+      "control_id": "tacc.generate_btn",
+      "latency_ms": 18.0
+    }
+  ]
 }

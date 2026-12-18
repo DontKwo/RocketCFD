@@ -4,15 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RocketCFD Studio</title>
-  <link rel="stylesheet" href="/theme.css" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./theme.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-row">
         <div class="brand">
-          <img src="/icon.png" alt="RocketCFD Icon" width="36" height="36" />
+          <img src="./icon.png" alt="RocketCFD Icon" width="36" height="36" />
           <div>
             <h1>RocketCFD Studio</h1>
             <p class="subtitle">3D CAD &amp; parametric rocket aerodynamics, solver regimes, and OpenFOAM automation</p>
@@ -29,7 +29,7 @@
 
     <div class="studio-workspace">
       <aside class="studio-sidebar">
-        <section class="card">
+        <section class="panel-surface ui-expand-morph">
           <h2>Rocket Geometry</h2>
           <div class="sidebar-grid">
             <label class="control-group sidebar-span-2" for="rocket.source_select">
@@ -110,7 +110,7 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="panel-surface">
           <h2>Flight &amp; Solver Setup</h2>
           <div class="sidebar-grid">
             <label class="control-group" for="flow.altitude_input">
@@ -134,7 +134,7 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="panel-surface ui-focus-scrim">
           <h2>OpenFOAM Runner</h2>
           <div class="sidebar-grid">
             <label class="control-group" for="runner.backend_select">
@@ -206,19 +206,19 @@
     </div>
 
     <section class="kpi-grid" aria-label="Aerodynamic Summary Metrics">
-      <article class="kpi-card">
+      <article class="kpi-tile">
         <div class="kpi-label">Flight Mach</div>
         <div id="kpi.mach" class="kpi-value">--</div>
       </article>
-      <article class="kpi-card">
+      <article class="kpi-tile">
         <div class="kpi-label">Selected Solver</div>
         <div id="kpi.solver" class="kpi-value">--</div>
       </article>
-      <article class="kpi-card">
+      <article class="kpi-tile">
         <div class="kpi-label">Surface Panels</div>
         <div id="kpi.panels" class="kpi-value">--</div>
       </article>
-      <article class="kpi-card">
+      <article class="kpi-tile">
         <div class="kpi-label">Dynamic Pressure</div>
         <div id="kpi.pressure" class="kpi-value">--</div>
       </article>
@@ -232,7 +232,7 @@
       <button type="button" class="tab-btn" id="tabs.validation_btn" data-testid="tabs.validation_btn">Validation &amp; HPC</button>
     </section>
 
-    <section id="panel.viewport3d" class="card">
+    <section id="panel.viewport3d" class="panel-surface ui-mask-reveal">
       <div class="viewport-toolbar">
         <div class="controls-bar">
           <label class="control-group" for="viewport.mode_select">
@@ -260,12 +260,12 @@
       </div>
     </section>
 
-    <section id="panel.imageView" class="card chart-card" hidden>
+    <section id="panel.imageView" class="panel-surface chart-surface ui-mask-reveal" hidden>
       <img id="preview.image" class="chart-img" alt="RocketCFD Engineering Visualization" hidden />
       <p id="preview.empty" class="muted">Engineering schematics and regime plots appear here after evaluation.</p>
     </section>
 
-    <section id="panel.resultsView" class="card" hidden>
+    <section id="panel.resultsView" class="panel-surface ui-mask-reveal" hidden>
       <div class="controls-bar">
         <label class="control-group" for="results.sample_select">
           <span>Bundled OpenFOAM Case</span>
@@ -281,7 +281,7 @@
         <button type="button" class="btn-secondary" id="results.export_drag_curve_btn" data-testid="results.export_drag_curve_btn" disabled>Export Drag Curve CSV</button>
       </div>
       <p id="results.synthetic_note" class="notice-warning" role="note" hidden>Demo dataset: synthetic numbers (the analytical estimate times a fixed factor, with formula residual curves). This is not OpenFOAM output and says nothing about accuracy.</p>
-      <div id="residuals.wrap" class="mt-12 chart-card">
+      <div id="residuals.wrap" class="mt-12 chart-surface">
         <img id="residuals.image" class="chart-img" alt="OpenFOAM Residual Convergence Chart" hidden />
         <p id="residuals.empty" class="muted">Live solver residuals and convergence curves appear here during or after a sweep.</p>
       </div>
@@ -293,7 +293,7 @@
       </div>
     </section>
 
-    <section id="panel.validationView" class="card" hidden>
+    <section id="panel.validationView" class="panel-surface ui-mask-reveal" hidden>
       <div class="controls-bar">
         <button type="button" class="btn-primary" id="validation.run_live_btn" data-testid="validation.run_live_btn">Run Live OpenFOAM Validation</button>
         <label class="control-group" for="tacc.host_input">
@@ -315,20 +315,20 @@
       </div>
       <pre id="tacc.script_box" class="console-box" hidden></pre>
       <div id="validation.live_host" class="mt-10 table-wrap"></div>
-      <div id="validation.img_wrap" class="mt-10 chart-card">
+      <div id="validation.img_wrap" class="mt-10 chart-surface">
         <img id="validation.image" class="chart-img" alt="Canonical Validation Benchmark Curve" hidden />
       </div>
     </section>
 
     <div class="lower-grid">
-      <section class="card">
+      <section class="panel-surface">
         <h2>Canonical Validation Reference Table</h2>
         <div id="table.validation_host" class="table-wrap">
           <p class="muted">Loading validation reference metrics...</p>
         </div>
       </section>
 
-      <section class="card">
+      <section class="panel-surface">
         <h2>OpenFOAM Case, Solver Log &amp; Environment</h2>
         <p id="env.status" class="muted">Checking OpenFOAM environment...</p>
         <pre id="runner.log_box" class="console-box">Ready. Use Export OpenFOAM Case or Run OpenFOAM Sweep above.</pre>
@@ -338,6 +338,6 @@
       </main>
     </div>
   </div>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

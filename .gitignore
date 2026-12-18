@@ -31,3 +31,9 @@ Thumbs.db
 local_paths/
 e2e-artifacts/
 .coverage
+
+# Android build outputs & static site staging
+android/app/src/main/assets/
+android/.gradle/
+android/app/build/
+static_site/
